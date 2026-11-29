@@ -228,7 +228,7 @@ void VerletApp::SaveAppState(const std::filesystem::path& path) const
             static constexpr int indent_size = 4;
             static constexpr char indent_char = ' ';
             nlohmann::json json = JSONHelpers::AppStateToJSON(*this);
-            klvk::Filesystem::WriteFile(path, json.dump(indent_size, indent_char));
+            klvk::Filesystem::WriteFile(path, klvk::AsBytes(json.dump(indent_size, indent_char)));
         });
 }
 
@@ -237,8 +237,7 @@ void VerletApp::LoadAppState(const std::filesystem::path& path)
     klvk::ErrorHandling::InvokeAndCatchAll(
         [&]
         {
-            std::string content;
-            klvk::Filesystem::ReadFile(path, content);
+            std::string content = klvk::Filesystem::ReadTextFile(path);
 
             const auto json = nlohmann::json::parse(content);
 
@@ -262,7 +261,7 @@ void VerletApp::SavePositions(const std::filesystem::path& path) const
         fmt::format_to(inserter, "{} {}\n", object.position.x(), object.position.y());
     }
 
-    klvk::Filesystem::WriteFile(path, buffer);
+    klvk::Filesystem::WriteFile(path, klvk::AsBytes(buffer));
 }
 
 void VerletApp::RenderWorld()

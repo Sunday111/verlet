@@ -109,17 +109,16 @@ private:
 
 [[nodiscard]] klvk::DecodedImage ReadImage(const std::filesystem::path& path)
 {
-    std::string encoded;
+    std::vector<u8> encoded;
     klvk::Filesystem::ReadFile(path, encoded);
-    auto decoded = klvk::DecodeImage(std::span{reinterpret_cast<const u8*>(encoded.data()), encoded.size()});
+    auto decoded = klvk::DecodeImage(encoded);
     klvk::ErrorHandling::Ensure(decoded.has_value(), "Failed to decode image at {}", path);
     return std::move(*decoded);
 }
 
 [[nodiscard]] std::vector<edt::Vec2f> ReadPositions(const std::filesystem::path& path)
 {
-    std::string content;
-    klvk::Filesystem::ReadFile(path, content);
+    std::string content = klvk::Filesystem::ReadTextFile(path);
     std::istringstream stream(std::move(content));
 
     size_t count = 0;
