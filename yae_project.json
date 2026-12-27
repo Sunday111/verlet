@@ -13,6 +13,7 @@
             "cpplib": "llvm-static"
         },
         "cmake_definitions": {
+            "FMT_MODULE": "OFF",
             "CMAKE_BUILD_TYPE": "Release",
             "CMAKE_C_COMPILER_LAUNCHER": "ccache",
             "CMAKE_CXX_COMPILER_LAUNCHER": "ccache"
