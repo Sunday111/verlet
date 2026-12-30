@@ -39,6 +39,7 @@ void VerletApp::DeleteAllObjects()
 void VerletApp::Initialize()
 {
     Super::Initialize();
+    ImGui::GetStyle().FontScaleMain = 2.f;
     app_gui_ = std::make_unique<AppGUI>(*this);
     spawn_color_strategy_ = std::make_unique<SpawnColorStrategyRainbow>(*this);
     InitializeRendering();

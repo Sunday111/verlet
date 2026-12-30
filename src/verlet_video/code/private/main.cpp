@@ -1,12 +1,14 @@
 #include <chrono>
 #include <cstdio>
-#include <nlohmann/json.hpp>
+#include <filesystem>
+#include <limits>
 #include <optional>
 #include <ranges>
 #include <span>
 #include <sstream>
 #include <string>
 #include <tuple>
+#include <utility>
 
 #include "edt/math/matrix.hpp"
 #include "fmt/core.h"
@@ -17,6 +19,7 @@
 #include "klvk/filesystem/filesystem.hpp"
 #include "klvk/image/image_decoder.hpp"
 #include "klvk/platform/os/os.hpp"
+#include "klvk/run_config.hpp"
 #include "verlet/coloring/spawn_color/spawn_color_strategy_array.hpp"
 #include "verlet/gui/app_gui.hpp"
 #include "verlet/verlet_app.hpp"
@@ -30,8 +33,53 @@ struct Inputs
 {
     std::filesystem::path preset;
     std::filesystem::path image;
-    std::optional<std::filesystem::path> positions;
-    std::optional<std::filesystem::path> output_positions;
+    std::filesystem::path positions;
+    std::filesystem::path output_positions;
+    u64 settle_frames = 3600;
+
+    explicit Inputs(const klvk::RunArguments& run)
+    {
+        const auto executable_dir = klvk::os::GetExecutableDir();
+        const auto& arguments = run.application_arguments;
+        for (size_t i = 0; i < arguments.size(); i += 2)
+        {
+            const auto option = arguments[i];
+            const auto read_path = [&](std::filesystem::path& path)
+            {
+                klvk::ErrorHandling::Ensure(path.empty(), "Duplicate option {}", option);
+                klvk::ErrorHandling::Ensure(
+                    i + 1 < arguments.size() && !arguments[i + 1].empty() && !arguments[i + 1].starts_with("--"),
+                    "{} requires a file path",
+                    option);
+                path = (executable_dir / arguments[i + 1]).lexically_normal();
+            };
+            if (option == "--preset")
+                read_path(preset);
+            else if (option == "--image")
+                read_path(image);
+            else if (option == "--positions")
+                read_path(positions);
+            else if (option == "--save-positions")
+                read_path(output_positions);
+            else
+                klvk::ErrorHandling::ThrowWithMessage("Unknown verlet_video option '{}'", option);
+        }
+        klvk::ErrorHandling::Ensure(
+            positions.empty() || output_positions.empty(),
+            "--positions and --save-positions cannot be used together");
+        if (preset.empty()) preset = executable_dir / AppGUI::kDefaultPresetFileName;
+        if (image.empty()) image = executable_dir / "content" / "target_image.png";
+
+        if (run.config && run.config->application.contains("settle_frames"))
+        {
+            const auto& value = run.config->application.at("settle_frames");
+            klvk::ErrorHandling::Ensure(
+                value.is_number_unsigned() && value.get<u64>() != 0,
+                "application.settle_frames must be a positive integer, got {}",
+                value.dump());
+            settle_frames = value.get<u64>();
+        }
+    }
 };
 
 // A run can go for many minutes without printing anything, which looks exactly
@@ -181,14 +229,14 @@ public:
         // Tick does around UpdateSimulation.
         StartEmitting();
 
-        const u64 settle_frames = SettleFrames();
-        progress_.emplace(started_, settle_frames, GetDiagnosticExitFrame());
+        const u64 settle_frames = inputs_.settle_frames;
+        progress_.emplace(started_, settle_frames, GetRunExitFrame());
 
         const std::vector<edt::Vec2f> settled_positions = SettledPositions(settle_frames);
-        if (inputs_.output_positions)
+        if (!inputs_.output_positions.empty())
         {
-            SavePositions(*inputs_.output_positions);
-            fmt::println("Wrote {} settled positions to {}", settled_positions.size(), *inputs_.output_positions);
+            SavePositions(inputs_.output_positions);
+            fmt::println("Wrote {} settled positions to {}", settled_positions.size(), inputs_.output_positions);
             GetEventManager().Emit(klvk::events::OnApplicationQuitRequested{});
             return;
         }
@@ -215,30 +263,9 @@ private:
         EnableAllEmitters();
     }
 
-    // The frame the picture is composed for. It belongs beside 'exit' in the
-    // diagnostic configuration because the two are one decision: positions are
-    // sampled here, so this is the frame the settled image appears on.
-    [[nodiscard]] u64 SettleFrames() const
-    {
-        static constexpr u64 kDefault = 3600;
-        static constexpr std::string_view kKey = "settle_frames";
-
-        const nlohmann::json* application = GetDiagnosticApplicationConfig();
-        if (application == nullptr || !application->contains(kKey)) return kDefault;
-
-        const nlohmann::json& value = application->at(kKey);
-        klvk::ErrorHandling::Ensure(
-            value.is_number_unsigned() && value.get<u64>() != 0,
-            "application.{} must be a positive integer, got {}",
-            kKey,
-            value.dump());
-
-        return value.get<u64>();
-    }
-
     [[nodiscard]] std::vector<edt::Vec2f> SettledPositions(u64 settle_frames)
     {
-        if (inputs_.positions) return ReadPositions(*inputs_.positions);
+        if (!inputs_.positions.empty()) return ReadPositions(inputs_.positions);
 
         fmt::println("Simulating {} frames to find where the objects settle", settle_frames);
         for (const u64 frame : std::views::iota(u64{1}, settle_frames + 1))
@@ -267,36 +294,15 @@ private:
 
 void Main(int argc, char** argv)
 {
-    const std::span arguments{argv, static_cast<size_t>(argc)};
-    const auto option = [&](std::string_view name) -> std::optional<std::string_view>
+    auto run = klvk::ParseRunArguments(argc, argv);
+    if (!run.help.empty())
     {
-        for (size_t i = 1; i + 1 < arguments.size(); ++i)
-        {
-            if (name == arguments[i]) return std::string_view{arguments[i + 1]};
-        }
-
-        return std::nullopt;
-    };
-
-    const auto executable_dir = klvk::os::GetExecutableDir();
-    const auto positions = option("--positions").transform([](auto v) { return std::filesystem::path{v}; });
-    const auto output_positions = option("--save-positions").transform([](auto v) { return std::filesystem::path{v}; });
-    klvk::ErrorHandling::Ensure(
-        !positions.has_value() || !output_positions.has_value(),
-        "--positions and --save-positions cannot be used together");
-
-    verlet::VerletVideoApp app{{
-        .preset = option("--preset")
-                      .transform([](auto v) { return std::filesystem::path{v}; })
-                      .value_or(executable_dir / verlet::AppGUI::kDefaultPresetFileName),
-        .image = option("--image")
-                     .transform([](auto v) { return std::filesystem::path{v}; })
-                     .value_or(executable_dir / "content" / "target_image.png"),
-        .positions = positions,
-        .output_positions = output_positions,
-    }};
-
-    app.RunWithArguments(argc, argv);
+        run.help +=
+            "\nverlet_video options before --klvk (paths relative to the executable):\n"
+            "  [--preset FILE] [--image FILE] [--positions FILE | --save-positions FILE]\n";
+    }
+    verlet::VerletVideoApp app{verlet::Inputs{run}};
+    app.RunWithArguments(std::move(run));
 }
 
 int main(int argc, char** argv)
