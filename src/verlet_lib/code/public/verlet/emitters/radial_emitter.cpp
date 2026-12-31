@@ -1,12 +1,10 @@
 #include "radial_emitter.hpp"
 
-#include <imgui.h>
-
 #include <algorithm>
 #include <cmath>
 
 #include "edt/math/math.hpp"
-#include "klvk/ui/imgui_helpers.hpp"
+#include "kiki/ui.hpp"
 #include "verlet/coloring/spawn_color/spawn_color_strategy.hpp"
 #include "verlet/diagnostics/diagnostic_renderer.hpp"
 #include "verlet/json/json_keys.hpp"
@@ -123,48 +121,34 @@ void RadialEmitter::Tick(VerletApp& app)
     state.phase_degrees = NormalizeDegrees(state.phase_degrees + config.rotation_speed);
 }
 
-void RadialEmitter::GUI()
+void RadialEmitter::GUI(kiki::Context& ui)
 {
-    ImGui::PushID(this);
     bool changed = false;
 
-    changed |= klvk::ImGuiHelper::FiniteDragFloat2("Position", config.position, 0.01f, -1.f, 1.f, "%.2f");
+    changed |= ui.Drag("Position X", config.position.x(), 0.01, -1.f, 1.f).Apply(config.position.x());
+    changed |= ui.Drag("Position Y", config.position.y(), 0.01, -1.f, 1.f).Apply(config.position.y());
 
-    if (klvk::ImGuiHelper::FiniteSliderFloat("Phase", config.phase_degrees, -180.f, 180.f, "%.0f deg"))
+    if (ui.Slider("Phase (deg)", config.phase_degrees, -180.f, 180.f).Apply(config.phase_degrees))
     {
         config.phase_degrees = NormalizeDegrees(config.phase_degrees);
         changed = true;
     }
 
-    changed |= klvk::ImGuiHelper::FiniteSliderFloat(
-        "Sector",
-        config.sector_degrees,
-        0.f,
-        360.f,
-        "%.0f deg",
-        ImGuiSliderFlags_AlwaysClamp);
+    changed |= ui.Slider("Sector (deg)", config.sector_degrees, 0.f, 360.f).Apply(config.sector_degrees);
 
-    changed |= klvk::ImGuiHelper::FiniteDragFloat("Radius", config.radius, 0.01f, 0.f, 1.f, "%.2f");
+    changed |= ui.Drag("Radius", config.radius, 0.01f, 0.f, 1.f).Apply(config.radius);
     config.radius = std::max(config.radius, 0.f);
 
-    changed |= klvk::ImGuiHelper::FiniteDragFloat(
-        "Speed",
-        config.speed_factor,
-        0.5f,
-        -kMaxSpeed,
-        kMaxSpeed,
-        "%.1f world units/s",
-        ImGuiSliderFlags_AlwaysClamp);
+    changed |= ui.Drag("Speed (units/s)", config.speed_factor, 0.5f, -kMaxSpeed, kMaxSpeed).Apply(config.speed_factor);
 
-    if (klvk::ImGuiHelper::FiniteDragFloat("Rotation", config.rotation_speed, 0.1f, -10.f, 10.f, "%.1f deg/tick"))
+    if (ui.Drag("Rotation (deg/tick)", config.rotation_speed, 0.1f, -10.f, 10.f).Apply(config.rotation_speed))
     {
         config.rotation_speed = NormalizeDegrees(config.rotation_speed);
         changed = true;
     }
 
     if (changed) ResetConfigurationState();
-    if (last_emission_was_truncated_) ImGui::TextUnformatted("Output limited by the object budget");
-    ImGui::PopID();
+    if (last_emission_was_truncated_) ui.Text("Output limited by the object budget");
 }
 
 void RadialEmitter::ResetConfigurationState()

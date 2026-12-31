@@ -10,7 +10,7 @@ public:
     using TickColorStrategy::TickColorStrategy;
     ObjectColorFunction GetColorFunction() override;
     [[nodiscard]] const refl::Type& GetType() const override;
-    void DrawGUI() override;
+    void DrawGUI(kiki::Context&) override;
 
 private:
     static edt::Vec4<uint8_t> Gradient(float fraction);

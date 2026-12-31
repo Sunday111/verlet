@@ -6,6 +6,11 @@
 #include "edt/math/matrix.hpp"
 #include "emitter_type.hpp"
 
+namespace kiki
+{
+class Context;
+}
+
 namespace verlet
 {
 
@@ -33,7 +38,7 @@ public:
     }
 
     virtual void Tick(VerletApp& app) = 0;
-    virtual void GUI() = 0;
+    virtual void GUI(kiki::Context&) = 0;
     [[nodiscard]] virtual constexpr EmitterType GetType() const = 0;
     [[nodiscard]] virtual std::unique_ptr<Emitter> Clone() const = 0;
     virtual void ResetConfigurationState();

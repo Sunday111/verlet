@@ -41,7 +41,7 @@ public:
     void Tick(VerletApp& app) override;
     void CollectSpawnPoints(const VerletApp& app, std::vector<EmitterSpawnPoint>& out) const override;
     void DrawShape(const VerletApp& app, DiagnosticRenderer& renderer) const override;
-    void GUI() override;
+    void GUI(kiki::Context&) override;
     [[nodiscard]] std::unique_ptr<Emitter> Clone() const override;
     [[nodiscard]] constexpr EmitterType GetType() const override { return EmitterType::Flat; }
 

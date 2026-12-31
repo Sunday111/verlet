@@ -2,6 +2,11 @@
 
 #include "klvk/integral_aliases.hpp"
 
+namespace kiki
+{
+class Context;
+}
+
 namespace verlet
 {
 class VerletApp;
@@ -21,7 +26,7 @@ public:
     virtual ~Tool() = default;
     virtual void Tick() {}
     virtual void DrawInWorld() {}
-    virtual void DrawGUI() {}
+    virtual void DrawGUI(kiki::Context&) {}
     virtual void ClearObjectReferences() {}
     [[nodiscard]] virtual ToolType GetToolType() const = 0;
 

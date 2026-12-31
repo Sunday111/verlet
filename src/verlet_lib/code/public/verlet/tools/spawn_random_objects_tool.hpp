@@ -9,7 +9,7 @@ class SpawnRandomObjectsTool : public Tool
 {
 public:
     using Tool::Tool;
-    void DrawGUI() override;
+    void DrawGUI(kiki::Context&) override;
     [[nodiscard]] ToolType GetToolType() const override { return ToolType::SpawnRandomObjects; }
 
     [[nodiscard]] RandomObjectsParams& GetParams() { return params_; }

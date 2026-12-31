@@ -6,10 +6,8 @@
 #include <string>
 #include <string_view>
 
-#include "edt/math/matrix.hpp"
 #include "fmt/core.h"
-#include "imgui.h"
-#include "klvk/ui/imgui_texture_viewer.hpp"
+#include "klvk/ui/texture_viewer.hpp"
 
 namespace verlet
 {
@@ -27,7 +25,7 @@ public:
     void Render();
 
 private:
-    void GuiText(std::string_view text) { ImGui::TextUnformatted(text.begin(), text.end()); }
+    void GuiText(std::string_view text);
 
     template <typename... Args>
         requires(sizeof...(Args) > 0)
@@ -74,14 +72,7 @@ private:
     Inspector active_inspector_ = Inspector::Simulation;
     bool inspector_open_ = true;
     size_t selected_emitter_ = 0;
-    bool delete_emitter_popup_requested_ = false;
-    bool delete_objects_popup_requested_ = false;
-    bool replace_objects_popup_requested_ = false;
-    bool window_size_initialized_ = false;
-    bool thread_count_initialized_ = false;
-    edt::Vec2i window_size_{};
-    int thread_count_ = 1;
-    klvk::ImGuiTextureViewer particle_texture_viewer_{"Particle texture"};
+    klvk::TextureViewer particle_texture_viewer_{"Particle texture"};
     bool particle_texture_open_ = false;
 };
 }  // namespace verlet

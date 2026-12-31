@@ -1,18 +1,16 @@
 #include "delete_objects_tool.hpp"
 
-#include <imgui.h>
-
 #include <algorithm>
 
 #include "fmt/ranges.h"  // IWYU pragma: keep
-#include "klvk/ui/imgui_helpers.hpp"
+#include "kiki/ui.hpp"
 #include "verlet/verlet_app.hpp"
 
 namespace verlet
 {
 void DeleteObjectsTool::Tick()
 {
-    if (ImGui::IsMouseClicked(ImGuiMouseButton_Left) && !ImGui::GetIO().WantCaptureMouse)
+    if (app_.GetUi().MouseClicked(kiki::ButtonId::Left) && !app_.GetUi().WantsMouse())
     {
         const Vec2f mouse_pos = app_.GetMousePositionInWorldCoordinates();
         auto min_cell = app_.solver.LocationToCell(mouse_pos - delete_radius_);
@@ -43,10 +41,10 @@ void DeleteObjectsTool::DrawInWorld()
     painter.DrawObject(app_.GetMousePositionInWorldCoordinates(), {255, 0, 0, 127}, delete_radius_ + Vec2f{});
 }
 
-void DeleteObjectsTool::DrawGUI()
+void DeleteObjectsTool::DrawGUI(kiki::Context& ui)
 {
-    ImGui::Text("Left click to delete objects");  // NOLINT
-    klvk::ImGuiHelper::FiniteDragFloat("Delete radius", delete_radius_, 0.1f, 0.f, 0.f, "%.1f world units");
+    ui.Text("Left click to delete objects");
+    ui.Drag("Delete radius (world units)", delete_radius_, 0.1, 0.f).Apply(delete_radius_);
     delete_radius_ = std::max(delete_radius_, 0.f);
 }
 }  // namespace verlet

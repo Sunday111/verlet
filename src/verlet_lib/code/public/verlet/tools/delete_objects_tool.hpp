@@ -10,7 +10,7 @@ public:
     using Tool::Tool;
     void Tick() override;
     void DrawInWorld() override;
-    void DrawGUI() override;
+    void DrawGUI(kiki::Context&) override;
     [[nodiscard]] ToolType GetToolType() const override { return ToolType::DeleteObjects; }
 
 private:

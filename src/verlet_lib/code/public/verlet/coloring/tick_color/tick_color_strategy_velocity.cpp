@@ -1,14 +1,13 @@
 #include "tick_color_strategy_velocity.hpp"
 
-#include "imgui.h"
-#include "klvk/ui/imgui_helpers.hpp"
+#include "kiki/ui.hpp"
 #include "verlet/object.hpp"
 #include "verlet/physics/verlet_solver.hpp"
 
 namespace verlet
 {
 
-ObjectColorFunction TickColorStrategyVelocity ::GetColorFunction()
+ObjectColorFunction TickColorStrategyVelocity::GetColorFunction()
 {
     return [this](const VerletObject& object)
     {
@@ -18,15 +17,9 @@ ObjectColorFunction TickColorStrategyVelocity ::GetColorFunction()
     };
 }
 
-void TickColorStrategyVelocity::DrawGUI()
+void TickColorStrategyVelocity::DrawGUI(kiki::Context& ui)
 {
-    klvk::ImGuiHelper::FiniteSliderFloat(
-        "Red threshold",
-        red_speed_,
-        0.1f,
-        240.f,
-        "%.1f world units/s",
-        ImGuiSliderFlags_Logarithmic | ImGuiSliderFlags_AlwaysClamp);
+    ui.Slider("Red threshold (world units/s)", red_speed_, 0.1f, 240.f, true).Apply(red_speed_);
 }
 
 edt::Vec4<uint8_t> TickColorStrategyVelocity::Gradient(float fraction)
