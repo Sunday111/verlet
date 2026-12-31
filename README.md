@@ -35,6 +35,10 @@ yae run verlet -- --klvk replay session.json --video session.mp4
 yae run verlet -- --klvk run --size 1920x1080 --fps 60 --frames 600 --video output.mp4
 ```
 
+Omit the filename after `record` to save `record_<hex>.json` beside the executable. A bare `--video` saves
+`replay_<hex>.mp4` beside the recording for `replay` or beside the executable for `run`. Both commands print
+the generated path and retry if a name is taken.
+
 Close the window to finish recording. Omit `--fps` to record measured frame times for playback. MP4 export
 requires a fixed clock, so choose the frame rate when recording. Replay uses the recorded timing and dimensions.
 
@@ -60,7 +64,7 @@ is reproducible frame for frame.
 | `--preset` | `VerletAppPreset.json` next to the executable | Window size, object budget, and emitters. Written by the **Save Preset** button. |
 | `--image` | `content/target_image.png` | The picture to reproduce. Sampled at each settled position. |
 | `--positions` | simulate instead | Read settled positions from a dump written by the **Save positions** button rather than simulating them. |
-| `--save-positions` | disabled | Simulate, write a positions dump and exit. Mutually exclusive with `--positions`. |
+| `--save-positions` | disabled | Simulate, write a positions dump and exit before rendering. Incompatible with `--positions`, recording, replay and frame outputs. |
 
 For a custom settling interval, save the following version 2 run configuration as `build/bin/video.json`.
 Explicit options after the configuration path override its settings.

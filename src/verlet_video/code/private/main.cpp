@@ -67,6 +67,16 @@ struct Inputs
         klvk::ErrorHandling::Ensure(
             positions.empty() || output_positions.empty(),
             "--positions and --save-positions cannot be used together");
+        if (!output_positions.empty())
+        {
+            klvk::ErrorHandling::Ensure(
+                !run.input_record_path && !run.replay &&
+                    (!run.config || (!run.config->video && !run.config->checkpoints && run.config->captures.empty() &&
+                                     run.config->input.empty() && run.config->dialogs.empty() &&
+                                     run.config->clock.frame_durations_ns.empty())),
+                "--save-positions exits before rendering and cannot record, replay, export video, capture frames or "
+                "verify checkpoints");
+        }
         if (preset.empty()) preset = executable_dir / AppGUI::kDefaultPresetFileName;
         if (image.empty()) image = executable_dir / "content" / "target_image.png";
 
