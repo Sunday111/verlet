@@ -2,20 +2,14 @@
 
 #include <algorithm>
 #include <array>
-#include <cfloat>
-#include <cmath>
-#include <cstdint>
 #include <exception>
-#include <limits>
 #include <thread>
-#include <vector>
 
+#include "kiki/ui.hpp"
 #include "klvk/error_handling.hpp"
 #include "klvk/platform/file_dialog.hpp"
-#include "klvk/ui/imgui_helpers.hpp"
 #include "klvk/vulkan/texture.hpp"
 #include "verlet/coloring/spawn_color/spawn_color_strategy.hpp"
-#include "verlet/coloring/spawn_color/spawn_color_strategy_rainbow.hpp"
 #include "verlet/coloring/tick_color/tick_color_strategy.hpp"
 #include "verlet/coloring/tick_color/tick_color_strategy_velocity.hpp"
 #include "verlet/emitters/burst_emitter.hpp"
@@ -34,26 +28,23 @@ namespace verlet
 {
 namespace
 {
-constexpr float kSidebarMinimumWidth = 160.f;
 constexpr float kInspectorGap = 8.f;
 
-void FullWidthItem()
+float SidebarWidth(kiki::Context& ui)
 {
-    ImGui::SetNextItemWidth(-FLT_MIN);
-}
-
-float SidebarWidth()
-{
-    const auto& style = ImGui::GetStyle();
-    return std::max(kSidebarMinimumWidth, ImGui::CalcTextSize("  Performance").x + 2 * style.WindowPadding.x);
+    return std::min(ui.Size().x(), std::max(160.f, ui.Measure("Objects: 0000000").x() + 32.f * ui.Scale()));
 }
 }  // namespace
 
+void AppGUI::GuiText(std::string_view text)
+{
+    app_->GetUi().Text(text);
+}
+
 void AppGUI::Render()
 {
-    const auto& io = ImGui::GetIO();
-    if (app_->tool_ && ImGui::IsKeyPressed(ImGuiKey_Escape, false) && !io.WantTextInput &&
-        !ImGui::IsPopupOpen(nullptr, ImGuiPopupFlags_AnyPopupId))
+    auto& ui = app_->GetUi();
+    if (app_->tool_ && ui.KeyPressed(kiki::Key::Escape) && !ui.WantsKeyboard() && !ui.HasModal())
     {
         app_->tool_.reset();
     }
@@ -64,39 +55,41 @@ void AppGUI::Render()
     {
         const klvk::Texture& texture = app_->GetParticleTexture();
         particle_texture_viewer_.Draw(
-            app_->GetDeviceContext(),
+            *app_,
             texture.GetView(),
             texture.GetSize(),
             "Circle mask",
-            &particle_texture_open_);
+            &particle_texture_open_,
+            klvk::TextureChannels::Red);
     }
+    DestructiveActionPopups();
 }
 
 void AppGUI::Sidebar()
 {
-    const auto* viewport = ImGui::GetMainViewport();
-    const float sidebar_width = SidebarWidth();
-    ImGui::SetNextWindowPos(viewport->WorkPos, ImGuiCond_Always);
-    ImGui::SetNextWindowSizeConstraints({sidebar_width, 0.f}, {sidebar_width, FLT_MAX});
-
-    constexpr auto flags = ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoSavedSettings |
-                           ImGuiWindowFlags_AlwaysAutoResize;
-    if (ImGui::Begin("Verlet", nullptr, flags))
+    auto& ui = app_->GetUi();
+    if (ui.BeginWindow(
+            "Verlet",
+            {.position = {},
+             .size = {SidebarWidth(ui), ui.Size().y()},
+             .fixed = true,
+             .autosize = true,
+             .save = false}))
     {
-        if (ImGui::Button(app_->IsPaused() ? "Play" : "Pause", {74.f, 0.f}))
+        if (ui.Button(app_->IsPaused() ? "Play###playback" : "Pause###playback"))
         {
             app_->SetPaused(!app_->IsPaused());
         }
-        ImGui::SameLine();
-        if (ImGui::Button("Step", {-FLT_MIN, 0.f})) app_->RequestStep();
+        ui.SameLine();
+        if (ui.Button("Step")) app_->RequestStep();
 
         GuiText("Objects: {}", app_->solver.objects.ObjectsCount());
         GuiText("Budget: {}", app_->max_objects_count_);
         GuiText("FPS: {:.0f}", app_->GetFramerate());
-        ImGui::Separator();
+        ui.Separator();
 
         GuiText("Tool: {}", ActiveToolName());
-        ImGui::Separator();
+        ui.Separator();
 
         constexpr std::array navigation{
             std::pair{"Simulation", Inspector::Simulation},
@@ -109,8 +102,7 @@ void AppGUI::Sidebar()
         for (const auto& [name, inspector] : navigation)
         {
             const bool selected = inspector_open_ && active_inspector_ == inspector;
-            const auto label = FormatTemp("{} {}###navigation {}", selected ? ">" : " ", name, name);
-            if (ImGui::Selectable(label.data(), selected))
+            if (ui.Selectable(name, selected))
             {
                 if (selected)
                 {
@@ -123,40 +115,26 @@ void AppGUI::Sidebar()
                 }
             }
         }
-        DestructiveActionPopups();
     }
-    ImGui::End();
+    ui.EndWindow();
 }
 
 void AppGUI::InspectorWindow()
 {
-    const auto* viewport = ImGui::GetMainViewport();
-    const float sidebar_width = SidebarWidth();
-    const ImVec2 default_position{viewport->WorkPos.x + sidebar_width + kInspectorGap, viewport->WorkPos.y};
-    const float available_width = std::max(1.f, viewport->WorkSize.x - sidebar_width - kInspectorGap);
-    const float minimum_width = std::min(320.f, available_width);
-    const float minimum_height = std::min(180.f, viewport->WorkSize.y);
-    const float default_width = std::min(380.f, available_width);
-    const float default_height = std::min(620.f, viewport->WorkSize.y);
-    ImGui::SetNextWindowPos(default_position, ImGuiCond_FirstUseEver);
-    ImGui::SetNextWindowSize({default_width, default_height}, ImGuiCond_FirstUseEver);
-    ImGui::SetNextWindowSizeConstraints({minimum_width, minimum_height}, {available_width, viewport->WorkSize.y});
-
+    auto& ui = app_->GetUi();
+    const auto viewport = ui.Size();
+    const float offset = SidebarWidth(ui) + kInspectorGap;
+    const float x = viewport.x() - offset >= 320.f ? offset : 0.f;
     const auto title = FormatTemp("{}###Verlet inspector", InspectorName());
-    bool open = true;
-    if (ImGui::Begin(title.data(), &open, ImGuiWindowFlags_NoCollapse))
+    const auto width = std::min(340.f * ui.Scale(), viewport.x() - x);
+    if (ui.BeginWindow(
+            title,
+            {.position = {x, 0.f},
+             .size = {width, std::min(620.f * ui.Scale(), viewport.y())},
+             .minimum = {std::min(320.f, width), std::min(180.f, viewport.y())}},
+            &inspector_open_))
     {
-        const auto position = ImGui::GetWindowPos();
-        const auto size = ImGui::GetWindowSize();
-        const ImVec2 work_end{viewport->WorkPos.x + viewport->WorkSize.x, viewport->WorkPos.y + viewport->WorkSize.y};
-        const ImVec2 recovered{
-            std::clamp(position.x, viewport->WorkPos.x, std::max(viewport->WorkPos.x, work_end.x - size.x)),
-            std::clamp(position.y, viewport->WorkPos.y, std::max(viewport->WorkPos.y, work_end.y - size.y)),
-        };
-        const bool outside = position.x < viewport->WorkPos.x || position.y < viewport->WorkPos.y ||
-                             position.x + size.x > work_end.x || position.y + size.y > work_end.y;
-        if (outside) ImGui::SetWindowPos(recovered);
-
+        ui.PushId(InspectorName());
         switch (active_inspector_)
         {
         case Inspector::Simulation:
@@ -178,15 +156,16 @@ void AppGUI::InspectorWindow()
             Performance();
             break;
         }
+        ui.PopId();
     }
-    ImGui::End();
-    if (!open) inspector_open_ = false;
+    ui.EndWindow();
 }
 
 void AppGUI::Simulation()
 {
+    auto& ui = app_->GetUi();
     bool by_saturation = app_->max_objects_saturation_.has_value();
-    if (ImGui::Checkbox("Limit by saturation", &by_saturation))
+    if (ui.Checkbox("Limit by saturation", by_saturation).Apply(by_saturation))
     {
         if (by_saturation)
         {
@@ -204,91 +183,57 @@ void AppGUI::Simulation()
     if (app_->max_objects_saturation_)
     {
         float percent = *app_->max_objects_saturation_ * 100.f;
-        GuiText("Saturation (%)");
-        FullWidthItem();
-        if (klvk::ImGuiHelper::FiniteSliderFloat(
-                "##saturation",
-                percent,
-                0.f,
-                100.f,
-                "%.0f%%",
-                ImGuiSliderFlags_AlwaysClamp))
+        if (ui.Slider("Saturation (%)", percent, 0.f, 100.f).Apply(percent))
         {
             *app_->max_objects_saturation_ = percent / 100.f;
         }
     }
     else
     {
-        uint64_t budget = app_->max_objects_count_;
-        const uint64_t minimum = 0;
-        const uint64_t maximum = std::max<uint64_t>(app_->ObjectsCapacity(), budget);
-        GuiText("Object budget");
-        FullWidthItem();
-        if (ImGui::SliderScalar(
-                "##object budget",
-                ImGuiDataType_U64,
-                &budget,
-                &minimum,
-                &maximum,
-                "%llu",
-                ImGuiSliderFlags_Logarithmic | ImGuiSliderFlags_AlwaysClamp))
-        {
-            app_->max_objects_count_ = static_cast<size_t>(budget);
-        }
+        auto& budget = app_->max_objects_count_;
+        ui.Slider("Object budget", budget, size_t{}, std::max(app_->ObjectsCapacity(), budget), true).Apply(budget);
     }
     GuiText("World capacity: {}", app_->ObjectsCapacity());
 
-    const auto actual_window_size = app_->GetWindow().GetSize();
-    if (!window_size_initialized_ || !ImGui::IsAnyItemActive())
+    const auto size = app_->GetWindow().GetSize();
+    const auto extent = [&ui](std::string_view label, std::uint32_t value)
     {
-        window_size_ = actual_window_size.Cast<int>();
-        window_size_initialized_ = true;
-    }
-    GuiText("Window size (px)");
-    FullWidthItem();
-    ImGui::DragInt2(
-        "##window size",
-        window_size_.data(),
-        1.f,
-        WindowSizeLimits::kMinimumExtent,
-        WindowSizeLimits::kMaximumExtent,
-        "%d",
-        ImGuiSliderFlags_AlwaysClamp);
-    if (ImGui::IsItemDeactivatedAfterEdit())
+        return ui.Drag(label, value, 1., WindowSizeLimits::kMinimumExtent, WindowSizeLimits::kMaximumExtent);
+    };
+    const auto width = extent("Width (px)", size.x());
+    const auto height = extent("Height (px)", size.y());
+    if ((width.committed && width.value != size.x()) || (height.committed && height.value != size.y()))
     {
-        app_->GetWindow().SetSize(static_cast<size_t>(window_size_.x()), static_cast<size_t>(window_size_.y()));
+        app_->GetWindow().SetSize(width.committed ? width.value : size.x(), height.committed ? height.value : size.y());
     }
 
-    const int maximum_threads = static_cast<int>(std::max(1u, std::thread::hardware_concurrency()));
-    if (!thread_count_initialized_ || !ImGui::IsAnyItemActive())
+    const size_t maximum_threads = std::max(1u, std::thread::hardware_concurrency());
+    const auto current = app_->solver.GetThreadsCount();
+    if (const auto threads = ui.Input("Collision threads", current); threads.committed)
     {
-        thread_count_ = static_cast<int>(app_->solver.GetThreadsCount());
-        thread_count_initialized_ = true;
+        const auto count = std::clamp(threads.value, size_t{1}, maximum_threads);
+        if (count != current) app_->solver.SetThreadsCount(count);
     }
-    GuiText("Collision threads");
-    FullWidthItem();
-    ImGui::InputInt("##collision threads", &thread_count_);
-    thread_count_ = std::clamp(thread_count_, 1, maximum_threads);
-    if (ImGui::IsItemDeactivatedAfterEdit()) app_->solver.SetThreadsCount(static_cast<size_t>(thread_count_));
     GuiText("Available threads: {}", maximum_threads);
 
-    ImGui::SeparatorText("Files");
+    ui.Separator();
+    GuiText("Files");
     static constexpr std::array preset_filters{klvk::FileDialog::Filter{.name = "Preset", .extensions = "json"}};
     static constexpr std::array positions_filters{
         klvk::FileDialog::Filter{.name = "Positions dump", .extensions = "txt"}};
 
-    if (ImGui::Button("Save preset", {-FLT_MIN, 0.f}))
+    if (ui.Button("Save preset"))
     {
         const auto suggested = app_->GetExecutableDir() / kDefaultPresetFileName;
         if (auto path = app_->SaveFileDialog("Save preset", preset_filters, suggested)) app_->SaveAppState(*path);
     }
-    if (ImGui::Button("Load preset", {-FLT_MIN, 0.f}))
+    if (ui.Button("Load preset"))
     {
         const auto suggested = app_->GetExecutableDir() / kDefaultPresetFileName;
         if (auto path = app_->OpenFileDialog("Load preset", preset_filters, suggested))
             klvk::ErrorHandling::InvokeAndCatchAll([&] { app_->LoadAppState(*path); });
     }
-    if (ImGui::Button("Save positions", {-FLT_MIN, 0.f}))
+    if (ui.Button("Save positions"))
     {
         const auto suggested = app_->GetExecutableDir() / kDefaultPositionsDumpFileName;
         if (auto path = app_->SaveFileDialog("Save positions", positions_filters, suggested))
@@ -306,88 +251,94 @@ void AppGUI::Simulation()
     }
     if (!positions_save_error_.empty()) GuiText("Could not save positions: {}", positions_save_error_);
 
-    ImGui::SeparatorText("Objects");
-    if (ImGui::Button("Delete all objects")) delete_objects_popup_requested_ = true;
+    ui.Separator();
+    GuiText("Objects");
+    if (ui.Button("Delete all objects")) ui.OpenModal("Delete all objects?");
 }
 
 void AppGUI::Emitters()
 {
-    const auto emitter_count = static_cast<size_t>(std::ranges::distance(app_->GetEmitters()));
-    if (ImGui::Button("+ Radial"))
+    auto& ui = app_->GetUi();
+    const auto emitter_count = app_->GetEmitters().size();
+    if (ui.Button("+ Radial"))
     {
         app_->AddEmitter(std::make_unique<RadialEmitter>());
         selected_emitter_ = emitter_count;
     }
-    ImGui::SameLine();
-    if (ImGui::Button("+ Burst"))
+    ui.SameLine();
+    if (ui.Button("+ Burst"))
     {
         app_->AddEmitter(std::make_unique<BurstEmitter>());
         selected_emitter_ = emitter_count;
     }
-    ImGui::SameLine();
-    if (ImGui::Button("+ Flat"))
+    ui.SameLine();
+    if (ui.Button("+ Flat"))
     {
         app_->AddEmitter(std::make_unique<FlatEmitter>());
         selected_emitter_ = emitter_count;
     }
-    if (ImGui::Button("Enable all")) app_->EnableAllEmitters();
-    ImGui::SameLine();
-    if (ImGui::Button("Disable all")) app_->DisableAllEmitters();
+    if (ui.Button("Enable all")) app_->EnableAllEmitters();
+    ui.SameLine();
+    if (ui.Button("Disable all")) app_->DisableAllEmitters();
 
-    std::vector<Emitter*> emitters;
-    for (auto& emitter : app_->GetEmitters()) emitters.push_back(&emitter);
+    auto emitters = app_->GetEmitters();
     if (emitters.empty())
     {
-        ImGui::Spacing();
+        ui.Space(ui.LineHeight());
         GuiText("No emitters yet.");
-        GuiText("Add a radial or flat emitter to begin.");
+        GuiText("Add an emitter to begin.");
         return;
     }
 
     selected_emitter_ = std::min(selected_emitter_, emitters.size() - 1);
-    ImGui::SeparatorText("Emitter list");
+    ui.Separator();
+    GuiText("Emitter list");
     for (size_t index = 0; index < emitters.size(); ++index)
     {
-        auto& emitter = *emitters[index];
-        ImGui::PushID(static_cast<int>(index));
-        ImGui::Checkbox("##enabled", &emitter.enabled);
-        ImGui::SameLine();
+        auto& emitter = emitters[static_cast<std::ptrdiff_t>(index)];
+        ui.PushId(index);
+        ui.Checkbox("##enabled", emitter.enabled).Apply(emitter.enabled);
+        ui.SameLine();
         const auto kind = emitter.GetType() == EmitterType::Radial  ? "Radial"
                           : emitter.GetType() == EmitterType::Burst ? "Burst"
                                                                     : "Flat";
-        if (ImGui::Selectable(FormatTemp("{} {}", index + 1, kind).data(), selected_emitter_ == index))
+        if (ui.Selectable(FormatTemp("{} {}", index + 1, kind), selected_emitter_ == index))
         {
             selected_emitter_ = index;
         }
-        ImGui::PopID();
+        ui.PopId();
     }
 
-    ImGui::SeparatorText("Selected emitter");
-    auto& selected = *emitters[selected_emitter_];
-    if (ImGui::Button("Clone"))
+    ui.Separator();
+    GuiText("Selected emitter");
+    ui.PushId(selected_emitter_);
+    auto& selected = emitters[static_cast<std::ptrdiff_t>(selected_emitter_)];
+    if (ui.Button("Clone"))
     {
         selected.clone_requested = true;
         selected_emitter_ = emitters.size();
     }
-    ImGui::SameLine();
-    if (ImGui::Button("Delete")) delete_emitter_popup_requested_ = true;
-    selected.GUI();
+    ui.SameLine();
+    if (ui.Button("Delete")) ui.OpenModal("Delete emitter?");
+    selected.GUI(ui);
+    ui.PopId();
 }
 
 void AppGUI::Tools()
 {
+    auto& ui = app_->GetUi();
     const auto selected = [this](ToolType type)
     {
         return app_->tool_ && app_->tool_->GetToolType() == type;
     };
-    if (ImGui::RadioButton("None", !app_->tool_)) app_->tool_.reset();
-    ImGui::SameLine();
-    if (ImGui::RadioButton("Spawn", selected(ToolType::SpawnObjects))) SelectTool(ToolType::SpawnObjects);
-    ImGui::SameLine();
-    if (ImGui::RadioButton("Move", selected(ToolType::MoveObjects))) SelectTool(ToolType::MoveObjects);
-    if (ImGui::RadioButton("Delete", selected(ToolType::DeleteObjects))) SelectTool(ToolType::DeleteObjects);
-    ImGui::SameLine();
-    if (ImGui::RadioButton("Random", selected(ToolType::SpawnRandomObjects))) SelectTool(ToolType::SpawnRandomObjects);
+    if (ui.Radio("None", !app_->tool_)) app_->tool_.reset();
+    ui.SameLine();
+    if (ui.Radio("Spawn###Spawn tool", selected(ToolType::SpawnObjects))) SelectTool(ToolType::SpawnObjects);
+    ui.SameLine();
+    if (ui.Radio("Move", selected(ToolType::MoveObjects))) SelectTool(ToolType::MoveObjects);
+    if (ui.Radio("Delete", selected(ToolType::DeleteObjects))) SelectTool(ToolType::DeleteObjects);
+    ui.SameLine();
+    if (ui.Radio("Random", selected(ToolType::SpawnRandomObjects))) SelectTool(ToolType::SpawnRandomObjects);
 
     if (!app_->tool_)
     {
@@ -395,54 +346,59 @@ void AppGUI::Tools()
         return;
     }
 
-    ImGui::SeparatorText("Tool options");
-    app_->tool_->DrawGUI();
+    ui.Separator();
+    GuiText("Tool options");
+    app_->tool_->DrawGUI(ui);
     if (auto* random = dynamic_cast<SpawnRandomObjectsTool*>(app_->tool_.get()))
     {
-        if (ImGui::Button("Spawn")) (void)random->Spawn();
-        ImGui::SameLine();
-        if (ImGui::Button("Replace all")) replace_objects_popup_requested_ = true;
+        if (ui.Button("Spawn")) (void)random->Spawn();
+        ui.SameLine();
+        if (ui.Button("Replace all")) ui.OpenModal("Replace all objects?");
     }
 }
 
 void AppGUI::Appearance()
 {
+    auto& ui = app_->GetUi();
     auto color = app_->GetBackgroundColor();
-    GuiText("Background");
-    FullWidthItem();
-    if (ImGui::ColorEdit3("##background", color.data())) app_->SetBackgroundColor(color);
+    if (ui.ColorEdit("Background", color).Apply(color)) app_->SetBackgroundColor(color);
 
-    ImGui::SeparatorText("Spawn colors");
-    app_->spawn_color_strategy_->DrawGUI();
+    ui.Separator();
+    GuiText("Spawn colors");
+    app_->spawn_color_strategy_->DrawGUI(ui);
 
-    ImGui::SeparatorText("Motion colors");
+    ui.Separator();
+    GuiText("Motion colors");
     const bool none = !app_->tick_color_strategy_;
-    if (ImGui::RadioButton("None", none)) app_->tick_color_strategy_.reset();
-    ImGui::SameLine();
+    if (ui.Radio("None", none)) app_->tick_color_strategy_.reset();
+    ui.SameLine();
     const bool velocity = app_->tick_color_strategy_ &&
                           &app_->tick_color_strategy_->GetType() == refl::GetTypeInfo<TickColorStrategyVelocity>();
-    if (ImGui::RadioButton("Velocity", velocity) && !velocity)
+    if (ui.Radio("Velocity", velocity) && !velocity)
     {
         app_->tick_color_strategy_ = std::make_unique<TickColorStrategyVelocity>(*app_);
     }
-    if (app_->tick_color_strategy_) app_->tick_color_strategy_->DrawGUI();
+    if (app_->tick_color_strategy_) app_->tick_color_strategy_->DrawGUI(ui);
 }
 
 void AppGUI::Diagnostics()
 {
-    ImGui::Checkbox("Particle texture", &particle_texture_open_);
-    ImGui::SeparatorText("World overlays");
+    auto& ui = app_->GetUi();
+    ui.Checkbox("Particle texture", particle_texture_open_).Apply(particle_texture_open_);
+    ui.Separator();
+    GuiText("World overlays");
     auto& options = app_->GetDiagnosticRenderer().options;
-    ImGui::Checkbox("Enabled", &options.enabled);
-    ImGui::BeginDisabled(!options.enabled);
-    ImGui::Checkbox("Emitter previews", &options.show_emitters);
-    ImGui::Checkbox("Links", &options.show_links);
-    ImGui::EndDisabled();
-    GuiText("Emitter previews include disabled emitters.");
+    ui.Checkbox("Enabled", options.enabled).Apply(options.enabled);
+    ui.BeginDisabled(!options.enabled);
+    ui.Checkbox("Emitter previews", options.show_emitters).Apply(options.show_emitters);
+    ui.Checkbox("Links", options.show_links).Apply(options.show_links);
+    ui.EndDisabled();
+    GuiText("Includes disabled emitters.");
 }
 
 void AppGUI::Performance()
 {
+    auto& ui = app_->GetUi();
     auto milliseconds = [](auto duration)
     {
         return std::chrono::duration<float, std::milli>{duration}.count();
@@ -463,7 +419,8 @@ void AppGUI::Performance()
     }
     GuiText("Max movement delta: ({:.3f}, {:.3f})", max_delta.x(), max_delta.y());
 
-    ImGui::SeparatorText("Timing");
+    ui.Separator();
+    GuiText("Timing");
     GuiText("Simulation: {:.3f} ms", milliseconds(stats.sim_update.total));
     GuiText("  Apply links: {:.3f} ms", milliseconds(stats.sim_update.apply_links));
     GuiText("  Rebuild grid: {:.3f} ms", milliseconds(stats.sim_update.rebuild_grid));
@@ -475,65 +432,47 @@ void AppGUI::Performance()
 
 void AppGUI::DestructiveActionPopups()
 {
-    if (delete_emitter_popup_requested_)
-    {
-        ImGui::OpenPopup("Delete emitter?");
-        delete_emitter_popup_requested_ = false;
-    }
-    if (delete_objects_popup_requested_)
-    {
-        ImGui::OpenPopup("Delete all objects?");
-        delete_objects_popup_requested_ = false;
-    }
-    if (replace_objects_popup_requested_)
-    {
-        ImGui::OpenPopup("Replace all objects?");
-        replace_objects_popup_requested_ = false;
-    }
-
-    if (ImGui::BeginPopupModal("Delete emitter?", nullptr, ImGuiWindowFlags_AlwaysAutoResize))
+    auto& ui = app_->GetUi();
+    if (ui.BeginModal("Delete emitter?"))
     {
         GuiText("Delete emitter {}?", selected_emitter_ + 1);
-        if (ImGui::Button("Cancel")) ImGui::CloseCurrentPopup();
-        ImGui::SetItemDefaultFocus();
-        ImGui::SameLine();
-        if (ImGui::Button("Delete emitter"))
+        if (ui.Button("Cancel")) ui.CloseModal();
+        ui.SameLine();
+        if (ui.Button("Delete emitter"))
         {
-            std::vector<Emitter*> emitters;
-            for (auto& emitter : app_->GetEmitters()) emitters.push_back(&emitter);
-            if (selected_emitter_ < emitters.size()) emitters[selected_emitter_]->pending_kill = true;
+            auto emitters = app_->GetEmitters();
+            if (selected_emitter_ < emitters.size())
+                emitters[static_cast<std::ptrdiff_t>(selected_emitter_)].pending_kill = true;
             if (emitters.size() > 1) selected_emitter_ = std::min(selected_emitter_, emitters.size() - 2);
-            ImGui::CloseCurrentPopup();
+            ui.CloseModal();
         }
-        ImGui::EndPopup();
+        ui.EndModal();
     }
 
-    if (ImGui::BeginPopupModal("Delete all objects?", nullptr, ImGuiWindowFlags_AlwaysAutoResize))
+    if (ui.BeginModal("Delete all objects?"))
     {
         GuiText("Delete all {} objects?", app_->solver.objects.ObjectsCount());
-        if (ImGui::Button("Cancel")) ImGui::CloseCurrentPopup();
-        ImGui::SetItemDefaultFocus();
-        ImGui::SameLine();
-        if (ImGui::Button(FormatTemp("Delete {} objects", app_->solver.objects.ObjectsCount()).data()))
+        if (ui.Button("Cancel")) ui.CloseModal();
+        ui.SameLine();
+        if (ui.Button("Delete all"))
         {
             app_->DeleteAllObjects();
-            ImGui::CloseCurrentPopup();
+            ui.CloseModal();
         }
-        ImGui::EndPopup();
+        ui.EndModal();
     }
 
-    if (ImGui::BeginPopupModal("Replace all objects?", nullptr, ImGuiWindowFlags_AlwaysAutoResize))
+    if (ui.BeginModal("Replace all objects?"))
     {
         GuiText("Replace all {} existing objects?", app_->solver.objects.ObjectsCount());
-        if (ImGui::Button("Cancel")) ImGui::CloseCurrentPopup();
-        ImGui::SetItemDefaultFocus();
-        ImGui::SameLine();
-        if (ImGui::Button(FormatTemp("Replace {} objects", app_->solver.objects.ObjectsCount()).data()))
+        if (ui.Button("Cancel")) ui.CloseModal();
+        ui.SameLine();
+        if (ui.Button("Replace all"))
         {
             if (auto* random = dynamic_cast<SpawnRandomObjectsTool*>(app_->tool_.get())) (void)random->ReplaceAll();
-            ImGui::CloseCurrentPopup();
+            ui.CloseModal();
         }
-        ImGui::EndPopup();
+        ui.EndModal();
     }
 }
 

@@ -1,10 +1,9 @@
 #include "burst_emitter.hpp"
 
-#include <imgui.h>
-
 #include <algorithm>
 #include <cmath>
 
+#include "kiki/ui.hpp"
 #include "verlet/coloring/spawn_color/spawn_color_strategy.hpp"
 #include "verlet/verlet_app.hpp"
 
@@ -60,9 +59,9 @@ void BurstEmitter::ResetConfigurationState()
     emitted_ = false;
 }
 
-void BurstEmitter::GUI()
+void BurstEmitter::GUI(kiki::Context& ui)
 {
-    ImGui::TextUnformatted("Fills the remaining object budget once, on an even grid.");
-    if (ImGui::Button("Rearm")) ResetConfigurationState();
+    ui.Text("Fills the remaining object budget once, on an even grid.");
+    if (ui.Button("Rearm")) ResetConfigurationState();
 }
 }  // namespace verlet

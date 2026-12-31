@@ -20,7 +20,7 @@ public:
     using Tool::Tool;
     ~MoveObjectsTool() override;
     void Tick() override;
-    void DrawGUI() override;
+    void DrawGUI(kiki::Context&) override;
     void ClearObjectReferences() override
     {
         held_object_.reset();

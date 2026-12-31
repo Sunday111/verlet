@@ -1,7 +1,6 @@
 #include "move_objects_tool.hpp"
 
-#include <imgui.h>
-
+#include "kiki/ui.hpp"
 #include "verlet/verlet_app.hpp"
 
 namespace verlet
@@ -19,7 +18,7 @@ void MoveObjectsTool::Tick()
         return *opt_pos;
     };
 
-    if (ImGui::IsMouseDown(ImGuiMouseButton_Left) && !ImGui::GetIO().WantCaptureMouse)
+    if (app_.GetUi().MouseDown(kiki::ButtonId::Left) && !app_.GetUi().WantsMouse())
     {
         if (!std::exchange(lmb_hold, true))
         {
@@ -43,9 +42,9 @@ void MoveObjectsTool::Tick()
     }
 }
 
-void MoveObjectsTool::DrawGUI()
+void MoveObjectsTool::DrawGUI(kiki::Context& ui)
 {
-    ImGui::Text("Click and hold with left mouse button on object to move it");  // NOLINT
+    ui.Text("Click and hold with left mouse button on object to move it");
 }
 
 void MoveObjectsTool::ReleaseObject(const Vec2f& mouse_position)

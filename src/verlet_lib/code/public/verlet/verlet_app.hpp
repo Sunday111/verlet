@@ -2,7 +2,6 @@
 
 #include <fmt/chrono.h>
 #include <fmt/format.h>
-#include <imgui.h>
 
 #include "camera.hpp"
 #include "diagnostics/diagnostic_renderer.hpp"
@@ -10,7 +9,6 @@
 #include "emitters/emitter.hpp"
 #include "instance_painter.hpp"
 #include "klvk/application.hpp"
-#include "klvk/events/event_manager.hpp"
 #include "klvk/window.hpp"
 #include "physics/verlet_solver.hpp"
 
@@ -18,11 +16,6 @@ namespace klvk
 {
 class Texture;
 }  // namespace klvk
-
-namespace klvk::events
-{
-class OnMouseScroll;
-};  // namespace klvk::events
 
 namespace verlet
 {
@@ -89,8 +82,6 @@ public:
     void SaveAppState(const std::filesystem::path& path) const;
     void LoadAppState(const std::filesystem::path& path);
     void SavePositions(const std::filesystem::path& path) const;
-
-    void OnMouseScroll(const klvk::events::OnMouseScroll&);
 
     [[nodiscard]] const PerfStats& GetPerfStats() const { return perf_stats_; }
 
@@ -165,7 +156,6 @@ private:
     Mat3f world_to_view_;
 
     Mat3f screen_to_world_;
-    klvk::events::EventSubscription event_subscription_;
 };
 
 }  // namespace verlet

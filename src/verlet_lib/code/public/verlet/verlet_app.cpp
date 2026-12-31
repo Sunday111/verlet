@@ -7,10 +7,8 @@
 #include "coloring/tick_color/tick_color_strategy.hpp"
 #include "edt/time/measure_time.hpp"
 #include "gui/app_gui.hpp"
+#include "kiki/ui.hpp"
 #include "klvk/error_handling.hpp"
-#include "klvk/events/event_listener_method.hpp"
-#include "klvk/events/event_manager.hpp"
-#include "klvk/events/mouse_events.hpp"
 #include "klvk/filesystem/filesystem.hpp"
 #include "klvk/reflection/matrix_reflect.hpp"  // IWYU pragma: keep
 #include "klvk/texture/procedural_texture_generator.hpp"
@@ -22,11 +20,7 @@
 namespace verlet
 {
 
-VerletApp::VerletApp()
-{
-    event_subscription_ = GetEventManager().AddEventListener(
-        klvk::events::EventListenerMethodCallbacks<&VerletApp::OnMouseScroll>::CreatePtr(this));
-}
+VerletApp::VerletApp() = default;
 
 VerletApp::~VerletApp() = default;
 
@@ -39,7 +33,7 @@ void VerletApp::DeleteAllObjects()
 void VerletApp::Initialize()
 {
     Super::Initialize();
-    ImGui::GetStyle().FontScaleMain = 2.f;
+    GetUi().SetScale(2.f);
     app_gui_ = std::make_unique<AppGUI>(*this);
     spawn_color_strategy_ = std::make_unique<SpawnColorStrategyRainbow>(*this);
     InitializeRendering();
@@ -144,15 +138,17 @@ size_t VerletApp::RemainingObjectBudget() const
 
 void VerletApp::UpdateCamera()
 {
+    auto& ui = GetUi();
+    if (!ui.WantsMouse() && ui.Scroll().y() != 0.f) camera_.Zoom(ui.Scroll().y() * camera_.zoom_speed);
     camera_.Update(world_range_);
 
-    if (!ImGui::GetIO().WantCaptureKeyboard)
+    if (!ui.WantsKeyboard())
     {
         Vec2f offset{};
-        if (ImGui::IsKeyDown(ImGuiKey_W)) offset.y() += 1.f;
-        if (ImGui::IsKeyDown(ImGuiKey_S)) offset.y() -= 1.f;
-        if (ImGui::IsKeyDown(ImGuiKey_D)) offset.x() += 1.f;
-        if (ImGui::IsKeyDown(ImGuiKey_A)) offset.x() -= 1.f;
+        if (ui.KeyDown(kiki::Key::W)) offset.y() += 1.f;
+        if (ui.KeyDown(kiki::Key::S)) offset.y() -= 1.f;
+        if (ui.KeyDown(kiki::Key::D)) offset.x() += 1.f;
+        if (ui.KeyDown(kiki::Key::A)) offset.x() -= 1.f;
 
         camera_.Pan((GetLastFrameDurationSeconds() * camera_.GetRange().Extent() * offset) * camera_.pan_speed);
     }
@@ -165,9 +161,9 @@ void VerletApp::UpdateTools()
 
 void VerletApp::UpdateStepping()
 {
-    if (ImGui::GetIO().WantCaptureKeyboard) return;
-    if (ImGui::IsKeyPressed(ImGuiKey_Space, false)) paused_ = !paused_;
-    if (ImGui::IsKeyPressed(ImGuiKey_RightArrow)) RequestStep();
+    if (GetUi().WantsKeyboard()) return;
+    if (GetUi().KeyPressed(kiki::Key::Space)) paused_ = !paused_;
+    if (GetUi().KeyPressed(kiki::Key::RightArrow)) RequestStep();
 }
 
 void VerletApp::UpdateSimulation()
@@ -299,14 +295,6 @@ void VerletApp::RenderWorld()
         });
 }
 
-void VerletApp::OnMouseScroll(const klvk::events::OnMouseScroll& event)
-{
-    if (!ImGui::GetIO().WantCaptureMouse)
-    {
-        camera_.Zoom(event.value.y() * camera_.zoom_speed);
-    }
-}
-
 void VerletApp::SetBackgroundColor(const Vec3f& background_color)
 {
     if (background_color_ == background_color) return;
@@ -323,14 +311,7 @@ void VerletApp::AddEmitter(std::unique_ptr<Emitter> emitter)
 Vec2f VerletApp::GetMousePositionInWorldCoordinates() const
 {
     const auto screen_size = GetWindow().GetSize2f();
-    const ImGuiIO& io = ImGui::GetIO();
-    const ImGuiViewport* viewport = ImGui::GetMainViewport();
-    const auto mouse_pos = ImGui::GetMousePos();
-
-    const Vec2f framebuffer_scale{io.DisplayFramebufferScale.x, io.DisplayFramebufferScale.y};
-    const Vec2f viewport_position{viewport->Pos.x, viewport->Pos.y};
-    Vec2f screen_position = (Vec2f{mouse_pos.x, mouse_pos.y} - viewport_position) * framebuffer_scale;
-
+    auto screen_position = GetWindow().GetCursorPos();
     screen_position.y() = screen_size.y() - screen_position.y();
     return edt::Math::TransformPos(screen_to_world_, screen_position);
 }

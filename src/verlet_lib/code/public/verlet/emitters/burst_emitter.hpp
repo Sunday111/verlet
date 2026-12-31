@@ -8,7 +8,7 @@ class BurstEmitter : public Emitter
 {
 public:
     void Tick(VerletApp& app) override;
-    void GUI() override;
+    void GUI(kiki::Context&) override;
     void CollectSpawnPoints(const VerletApp& app, std::vector<EmitterSpawnPoint>& out) const override;
     void DrawShape(const VerletApp&, DiagnosticRenderer&) const override {}
     void ResetConfigurationState() override;

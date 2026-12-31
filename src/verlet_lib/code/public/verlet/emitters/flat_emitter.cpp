@@ -1,13 +1,11 @@
 #include "flat_emitter.hpp"
 
-#include <imgui.h>
-
 #include <algorithm>
 #include <ranges>
 
 #include "edt/math/math.hpp"
+#include "kiki/ui.hpp"
 #include "klvk/error_handling.hpp"
-#include "klvk/ui/imgui_helpers.hpp"
 #include "verlet/coloring/spawn_color/spawn_color_strategy.hpp"
 #include "verlet/diagnostics/diagnostic_renderer.hpp"
 #include "verlet/json/json_keys.hpp"
@@ -125,41 +123,35 @@ void FlatEmitter::Tick(VerletApp& app)
     }
 }
 
-void FlatEmitter::GUI()
+void FlatEmitter::GUI(kiki::Context& ui)
 {
-    ImGui::PushID(this);
     bool changed = false;
 
-    changed |= klvk::ImGuiHelper::FiniteDragFloat2("Start", config.start, 0.01f, -1.f, 1.f, "%.2f");
-    changed |= klvk::ImGuiHelper::FiniteDragFloat2("End", config.end, 0.01f, -1.f, 1.f, "%.2f");
-    changed |= klvk::ImGuiHelper::FiniteDragFloat2("Direction", config.direction, 0.01f, -1.f, 1.f, "%.2f");
+    changed |= ui.Drag("Start X", config.start.x(), 0.01, -1.f, 1.f).Apply(config.start.x());
+    changed |= ui.Drag("Start Y", config.start.y(), 0.01, -1.f, 1.f).Apply(config.start.y());
+    changed |= ui.Drag("End X", config.end.x(), 0.01, -1.f, 1.f).Apply(config.end.x());
+    changed |= ui.Drag("End Y", config.end.y(), 0.01, -1.f, 1.f).Apply(config.end.y());
+    changed |= ui.Drag("Direction X", config.direction.x(), 0.01, -1.f, 1.f).Apply(config.direction.x());
+    changed |= ui.Drag("Direction Y", config.direction.y(), 0.01, -1.f, 1.f).Apply(config.direction.y());
 
-    changed |= ImGui::Checkbox("Local direction", &config.local_direction);
+    changed |= ui.Checkbox("Local direction", config.local_direction).Apply(config.local_direction);
 
-    changed |= klvk::ImGuiHelper::FiniteDragFloat("Spacing", config.spacing, 0.05f, 0.f, 5.f, "%.2f diameters");
+    changed |= ui.Drag("Spacing (diameters)", config.spacing, 0.05f, 0.f, 5.f).Apply(config.spacing);
     config.spacing = std::max(config.spacing, 0.f);
 
-    changed |= klvk::ImGuiHelper::FiniteDragFloat(
-        "Speed",
-        config.speed_factor,
-        0.5f,
-        -kMaxSpeed,
-        kMaxSpeed,
-        "%.1f world units/s",
-        ImGuiSliderFlags_AlwaysClamp);
+    changed |= ui.Drag("Speed (units/s)", config.speed_factor, 0.5f, -kMaxSpeed, kMaxSpeed).Apply(config.speed_factor);
 
     if (changed) ResetConfigurationState();
 
     if (!(config.direction.SquaredLength() > 0.f))
     {
-        ImGui::TextUnformatted("Emits nothing: direction is zero");
+        ui.Text("Emits nothing: direction is zero");
     }
     else if (!((config.end - config.start).SquaredLength() > 0.f))
     {
-        ImGui::TextUnformatted("Emits nothing: surface has no length");
+        ui.Text("Emits nothing: surface has no length");
     }
-    if (last_emission_was_truncated_) ImGui::TextUnformatted("Output limited by the object budget");
-    ImGui::PopID();
+    if (last_emission_was_truncated_) ui.Text("Output limited by the object budget");
 }
 
 std::unique_ptr<Emitter> FlatEmitter::Clone() const
