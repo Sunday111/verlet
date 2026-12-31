@@ -296,3 +296,81 @@ TEST(VerletSolverTest, IntegrationSkipsFreedAndImmovableSlots)
         EXPECT_EQ(object.position, expected);
     }
 }
+
+TEST(VerletSolverTest, RadiusDeletionUsesCurrentPositionsWithoutAPlacementGrid)
+{
+    verlet::VerletSolver solver;
+    solver.SetThreadsCount(1);
+    auto spawn = [&](edt::Vec2f position)
+    {
+        auto [id, object] = solver.objects.Alloc();
+        object.position = object.old_position = position;
+        return id;
+    };
+    const auto boundary = spawn({1.f, 0.f});
+    const auto moved = spawn({8.f, 9.f});
+    const auto origin = spawn({});
+    solver.DeleteObjectsInRadius({}, 1.f);
+    EXPECT_FALSE(solver.objects.Contains(origin));
+    EXPECT_TRUE(solver.objects.Contains(boundary));
+
+    solver.RebuildGrid();
+    solver.objects.Get(moved).position = {};
+    EXPECT_EQ(spawn({}), origin);
+    const auto added = spawn({0.2f, 0.2f});
+    solver.SetSimArea(edt::FloatRange2Df::FromMinMax({-300.f, -300.f}, {300.f, 300.f}));
+    solver.DeleteObjectsInRadius({}, 0.f);
+    EXPECT_EQ(solver.objects.ObjectsCount(), 4U);
+    solver.DeleteObjectsInRadius({}, 1.f);
+    solver.DeleteObjectsInRadius({}, 1.f);
+    EXPECT_EQ(solver.objects.ObjectsCount(), 1U);
+    EXPECT_TRUE(solver.objects.Contains(boundary));
+    EXPECT_FALSE(solver.objects.Contains(moved));
+    EXPECT_FALSE(solver.objects.Contains(added));
+    solver.DeleteAll();
+    solver.DeleteObjectsInRadius({}, 1.f);
+    EXPECT_EQ(solver.objects.ObjectsCount(), 0U);
+    const auto reused = spawn({});
+    std::ignore = solver.Update();
+    EXPECT_TRUE(solver.objects.Contains(reused));
+}
+
+TEST(VerletSolverTest, DeletingACrowdedCellDetachesAllLinksBeforeRecycling)
+{
+    verlet::VerletSolver solver;
+    solver.SetThreadsCount(1);
+    const auto left = std::get<0>(solver.objects.Alloc());
+    const auto right = std::get<0>(solver.objects.Alloc());
+    solver.objects.Get(left).position = {-3.f, 0.f};
+    solver.objects.Get(right).position = {3.f, 0.f};
+    solver.CreateLink(left, right, 6.f);
+    std::vector<verlet::ObjectId> deleted;
+    for (size_t index = 0; index < 32; ++index)
+    {
+        auto id = std::get<0>(solver.objects.Alloc());
+        solver.CreateLink(left, id, 3.f);
+        solver.CreateLink(id, right, 3.f);
+        if (!deleted.empty()) solver.CreateLink(id, deleted.back(), 1.f);
+        deleted.push_back(id);
+    }
+    solver.RebuildGrid();
+    solver.DeleteObjectsInRadius({}, 1.f);
+    EXPECT_EQ(solver.objects.ObjectsCount(), 2U);
+    EXPECT_ANY_THROW(solver.DeleteObject(deleted.front()));
+    EXPECT_ANY_THROW(solver.StabilizeChain(deleted.front()));
+    for (auto id : deleted) EXPECT_FALSE(solver.objects.Contains(id));
+    for (size_t index = 0; index < deleted.size(); ++index) std::ignore = solver.objects.Alloc();
+    size_t remaining = 0;
+    solver.ForEachLink(
+        [&](auto from, auto to, float distance)
+        {
+            ++remaining;
+            EXPECT_EQ(from, left);
+            EXPECT_EQ(to, right);
+            EXPECT_FLOAT_EQ(distance, 6.f);
+        });
+    EXPECT_EQ(remaining, 1U);
+    solver.ApplyLinks();
+    std::ignore = solver.Update();
+    for (auto id : deleted) EXPECT_EQ(solver.objects.Get(id).position, edt::Vec2f{});
+}

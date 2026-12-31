@@ -2,7 +2,6 @@
 
 #include <algorithm>
 
-#include "fmt/ranges.h"  // IWYU pragma: keep
 #include "kiki/ui.hpp"
 #include "verlet/verlet_app.hpp"
 
@@ -12,26 +11,7 @@ void DeleteObjectsTool::Tick()
 {
     if (app_.GetUi().MouseClicked(kiki::ButtonId::Left) && !app_.GetUi().WantsMouse())
     {
-        const Vec2f mouse_pos = app_.GetMousePositionInWorldCoordinates();
-        auto min_cell = app_.solver.LocationToCell(mouse_pos - delete_radius_);
-        auto max_cell = app_.solver.LocationToCell(mouse_pos + delete_radius_);
-        const auto cell_y_range = std::views::iota(min_cell.y(), max_cell.y() + 1);
-
-        auto rsq = edt::Math::Sqr(delete_radius_);
-        for (const size_t cell_x : std::views::iota(min_cell.x(), max_cell.x() + 1))
-        {
-            for (const size_t cell_y : cell_y_range)
-            {
-                for (auto object_id : app_.solver.ForEachObjectInCell(app_.solver.CellToCellIndex({cell_x, cell_y})))
-                {
-                    auto& object = app_.solver.objects.Get(object_id);
-                    if ((object.position - mouse_pos).SquaredLength() < rsq)
-                    {
-                        app_.solver.DeleteObject(object_id);
-                    }
-                }
-            }
-        }
+        app_.solver.DeleteObjectsInRadius(app_.GetMousePositionInWorldCoordinates(), delete_radius_);
     }
 }
 

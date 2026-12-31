@@ -34,6 +34,7 @@ public:
         ObjectId other{};
     };
 
+private:
     // A cell keeps only the first of its objects; each object names the next one, so the
     // chain is walked rather than indexed.
     class CellObjects : public std::ranges::view_interface<CellObjects>
@@ -52,7 +53,7 @@ public:
 
             Iterator& operator++()
             {
-                index_ = pool_->Get(ObjectId::FromValue(index_)).next_object_in_cell;
+                index_ = pool_->Get(ObjectId::FromValue(index_)).next_;
                 return *this;
             }
 
@@ -76,6 +77,7 @@ public:
         uint32_t first_ = kInvalidObjectIndex;
     };
 
+public:
     static constexpr float kVelocityDampling = 40.f;  // arbitrary, approximating air friction
     static constexpr edt::Vec2f gravity{0.0f, -20.f};
     static constexpr Vec2<size_t> cell_size{1, 1};
@@ -88,11 +90,6 @@ public:
     VerletSolver(const VerletSolver&) = delete;
     VerletSolver(VerletSolver&&) = delete;
     ~VerletSolver();
-
-    [[nodiscard]] CellObjects ForEachObjectInCell(const size_t cell_index) const
-    {
-        return CellObjects{objects, cell_heads_[cell_index]};
-    }
 
     [[nodiscard]] Vec2<size_t> LocationToCell(const Vec2f& location) const
     {
@@ -154,7 +151,6 @@ public:
     UpdateStats Update();
     void ApplyLinks();
     void RebuildGrid();
-    void SolveCollisions(size_t pass_offset, size_t thread_index, size_t threads_count);
     void UpdatePositions(size_t thread_index, size_t threads_count);
 
     template <typename Visitor>
@@ -167,6 +163,7 @@ public:
     }
 
     void DeleteObject(ObjectId id);
+    void DeleteObjectsInRadius(Vec2f centre, float radius);
     void DeleteAll();
     void StabilizeChain(ObjectId first);
     void CreateLink(ObjectId from, ObjectId to, float target_distance);
@@ -180,9 +177,30 @@ public:
     [[nodiscard]] edt::FloatRange2Df GetObjectBounds() const { return sim_area_.Enlarged(-2.f); }
     void SetSimArea(const edt::FloatRange2Df& sim_area);
 
-    ObjectPool objects;
+    class LinkedObjects final : private ObjectPool
+    {
+        friend class VerletSolver;
+
+    public:
+        using ObjectPool::Alloc;
+        using ObjectPool::Contains;
+        using ObjectPool::Get;
+        using ObjectPool::Identifiers;
+        using ObjectPool::IdentifiersAndObjects;
+        using ObjectPool::Objects;
+        using ObjectPool::ObjectsCount;
+        using ObjectPool::SlotsCount;
+    };
+
+    LinkedObjects objects;
 
 private:
+    [[nodiscard]] CellObjects ForEachObjectInCell(const size_t cell_index) const
+    {
+        return CellObjects{objects, cell_heads_[cell_index]};
+    }
+
+    void SolveCollisions(size_t pass_offset, size_t thread_index, size_t threads_count);
     static std::tuple<float, float> MassCoefficients(const VerletObject& a, const VerletObject& b);
     void UpdateGridSize();
 
