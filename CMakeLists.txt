@@ -86,8 +86,6 @@ set(YAE_SUPPORT_ROOT "${YAE_REPO_Sunday111/yae-support/main}")
 set(YAE_PROJECT_ROOT "${CMAKE_CURRENT_SOURCE_DIR}")
 set(CMAKE_MODULE_PATH "${CMAKE_MODULE_PATH};${YAE_SUPPORT_ROOT}/cmake")
 
-include(yae_lto)
-enable_lto_globally()
 set(YAE_STAGING_ENTRIES "")
 list(APPEND YAE_STAGING_ENTRIES --plan-entry "manifest\tcontent/klvk_compute_shader_example_copy_files.manifest")
 list(APPEND YAE_STAGING_ENTRIES --plan-entry "source\t${YAE_REPO_Sunday111/klvk/main}/examples/compute_shader/content")

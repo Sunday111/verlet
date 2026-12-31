@@ -1,6 +1,5 @@
 {
     "name": "Verlet",
-    "enable_lto_globally": true,
     "default_configuration": {
         "build_dir": "build",
         "build_targets": [
