@@ -145,3 +145,53 @@ TEST(ObjectPoolTest, ContainsChecksLiveSlotsAndBounds)  // NOLINT
     pool.Clear();
     EXPECT_FALSE(pool.Contains(reused));
 }
+
+TEST(ObjectPoolTest, GrowthPreservesHolesAndReuseResetsEveryField)
+{
+    static_assert(sizeof(verlet::VerletObject) <= 28);
+    verlet::ObjectPool pool;
+    std::vector<verlet::ObjectId> ids;
+    for (size_t index = 0; index < 4096; ++index)
+    {
+        auto [id, object] = pool.Alloc();
+        ids.push_back(id);
+        object.position = {static_cast<float>(index), 1.f};
+        object.old_position = object.position;
+        object.movable = true;
+        object.color = {1, 2, 3, 255};
+    }
+    for (size_t index = 1; index < ids.size(); index += 2) pool.Free(ids[index]);
+    for (size_t index = 0; index < ids.size(); index += 2)
+    {
+        const auto& object = pool.Get(ids[index]);
+        EXPECT_EQ(object.position.x(), static_cast<float>(index));
+        EXPECT_EQ(object.old_position, object.position);
+        EXPECT_TRUE(object.movable);
+        EXPECT_EQ(object.color.w(), 255U);
+    }
+    for (size_t index = ids.size(); index != 0; index -= 2)
+    {
+        auto [id, object] = pool.Alloc();
+        EXPECT_EQ(id, ids[index - 1]);
+        EXPECT_EQ(object.position, edt::Vec2f{});
+        EXPECT_EQ(object.old_position, edt::Vec2f{});
+        EXPECT_FALSE(object.movable);
+        EXPECT_EQ(object.color, edt::Vec4<uint8_t>{});
+    }
+    EXPECT_EQ(Identifiers(pool), ids);
+    EXPECT_EQ(pool.SlotsCount(), ids.size());
+}
+
+TEST(ObjectPoolTest, RejectsInvalidAndRepeatedFreeWithoutCorruptingReuse)
+{
+    verlet::ObjectPool pool;
+    const auto id = std::get<0>(pool.Alloc());
+    pool.Free(id);
+    EXPECT_ANY_THROW(pool.Free(id));
+    EXPECT_ANY_THROW(pool.Free(verlet::kInvalidObjectId));
+    EXPECT_ANY_THROW(pool.Free(verlet::ObjectId::FromValue(1)));
+    EXPECT_EQ(pool.ObjectsCount(), 0U);
+    EXPECT_EQ(std::get<0>(pool.Alloc()), id);
+    EXPECT_NE(std::get<0>(pool.Alloc()), id);
+    EXPECT_EQ(pool.ObjectsCount(), 2U);
+}

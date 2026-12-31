@@ -1,5 +1,6 @@
 #pragma once
 
+#include <cstdint>
 #include <limits>
 
 #include "edt/math/matrix.hpp"
@@ -20,25 +21,26 @@ class VerletObject
 public:
     VerletObject() = default;
     VerletObject(const VerletObject&) = delete;
+    VerletObject(VerletObject&&) = default;
 
     Vec2f position{};
     Vec2f old_position{};
 
-    // The object a grid cell hands out after this one. A cell holds the first of a chain
-    // rather than a fixed number of slots, so however many objects crowd into one they all
-    // stay in it.
-    uint32_t next_object_in_cell = kInvalidObjectIndex;
-
     Vec4<uint8_t> color{};
-    bool movable : 1 {};
+    bool movable = false;
 
     [[nodiscard]] bool IsMovable() const { return movable; }
 
     [[nodiscard]] static constexpr float GetRadius() { return 0.5f; }
 
-    // This property guarantees that there is at least one bit at the endof the object
-    // which can be used to mark object as dead or alive
-    uint8_t reserved_property_that_goes_last : 1 {};
+private:
+    friend class ObjectPool;
+    friend class VerletSolver;
+    VerletObject& operator=(VerletObject&&) = default;
+
+    bool live_ = true;
+    // A live slot belongs to a grid cell, a vacant one to the pool's free list.
+    uint32_t next_ = kInvalidObjectIndex;
 };
 
 }  // namespace verlet

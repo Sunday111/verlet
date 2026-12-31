@@ -126,7 +126,7 @@ void VerletSolver::RebuildGrid()
         if (!objects.Contains(id)) continue;
         auto& object = objects.Get(id);
         const auto cell_index = LocationToCellIndex(object.position);
-        object.next_object_in_cell = cell_heads_[cell_index];
+        object.next_ = cell_heads_[cell_index];
         cell_heads_[cell_index] = static_cast<uint32_t>(id.GetValue());
     }
 }
@@ -214,8 +214,22 @@ void VerletSolver::DeleteObject(ObjectId to_delete)
     objects.Free(to_delete);
 }
 
+void VerletSolver::DeleteObjectsInRadius(Vec2f centre, float radius)
+{
+    if (!(radius > 0.f)) return;
+    const auto radius_squared = edt::Math::Sqr(radius);
+    // While paused, tools can move, spawn and delete objects without rebuilding the collision grid.
+    for (size_t index = 0; index < objects.SlotsCount(); ++index)
+    {
+        const auto id = ObjectId::FromValue(index);
+        if (objects.Contains(id) && (objects.Get(id).position - centre).SquaredLength() < radius_squared)
+            DeleteObject(id);
+    }
+}
+
 void VerletSolver::StabilizeChain(ObjectId first)
 {
+    klvk::ErrorHandling::Ensure(objects.Contains(first), "Cannot stabilise a missing object");
     std::vector queue{first};
     ankerl::unordered_dense::set<ObjectId, klvk::TaggedIdentifierHash<ObjectId>> visited;
 
