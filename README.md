@@ -20,15 +20,40 @@ cd verlet
 If `yae` is installed on `PATH`, run `yae build` from the project root instead. Machine-specific CMake overrides go in
 an ignored `local-config.json` next to `yae_project.json`.
 
+# Running
+
+Use `yae run verlet` for the interactive simulation. YAE forwards arguments after `--`. Put application options
+before `--klvk` and choose a verb. All relative file paths on the command line resolve from the executable
+directory (normally `build/bin`), including application inputs, run configurations and outputs.
+
+```bash
+yae run verlet -- --help
+yae run verlet_video -- --help
+yae run verlet -- --klvk help
+yae run verlet -- --klvk help run
+yae run verlet -- --klvk record session.json --fps 60
+yae run verlet -- --klvk replay session.json
+yae run verlet -- --klvk replay session.json --video session.mp4
+yae run verlet -- --klvk run --size 1920x1080 --fps 60 --frames 600 --video output.mp4
+```
+
+Omit the filename after `record` to save `record_<hex>.json` beside the executable. A bare `--video` saves
+`replay_<hex>.mp4` beside the recording for `replay` or beside the executable for `run`. Both commands print
+the generated path and retry if a name is taken.
+
+Close the window to finish recording. Omit `--fps` to record measured frame times for playback. MP4 export
+requires a fixed clock, so choose the frame rate when recording. Replay uses the recorded timing and dimensions.
+
 # verlet_video
 
 `verlet_video` runs the simulation with every object coloured by where it will eventually come to rest, so the settled
 pile reproduces a target image.
 
-The picture is `--image`, and any PNG or JPEG will do:
+Supply a PNG or JPEG with `--image`. This example uses the bundled preset and renders a minute of video:
 
 ```bash
-yae run verlet_video -- --image ~/pictures/van.jpg --klvk-diagnostics video.json
+yae run verlet_video -- --preset content/fill_2244x6864.json --image ~/pictures/van.jpg \
+    --klvk run --size 1920x1080 --fps 60 --frames 3600 --video pile.mp4 --video-ui off
 ```
 
 It works out the colours itself: on startup it simulates `settle_frames` frames with no rendering, reads back where
@@ -41,29 +66,30 @@ is reproducible frame for frame.
 | `--preset` | `VerletAppPreset.json` next to the executable | Window size, object budget, and emitters. Written by the **Save Preset** button. |
 | `--image` | `content/target_image.png` | The picture to reproduce. Sampled at each settled position. |
 | `--positions` | simulate instead | Read settled positions from a dump written by the **Save positions** button rather than simulating them. |
+| `--save-positions` | disabled | Simulate, write a positions dump and exit before rendering. Incompatible with `--positions`, recording, replay and frame outputs. |
 
-Recording is klvk's, not this project's — pass a diagnostic configuration containing a `video` block:
+For a custom settling interval, save the following version 2 run configuration as `build/bin/video.json`.
+Explicit options after the configuration path override its settings.
 
 ```bash
-yae run verlet_video -- --klvk-diagnostics video.json
+yae run verlet_video -- --preset content/fill_2244x6864.json --klvk run video.json
 ```
 
 ```json
 {
-  "version": 1,
+  "version": 2,
   "presentation": "offscreen",
-  "framebuffer_size": [1920, 1080],
-  "clock": {"mode": "fixed", "step_ns": 16666667},
-  "video": {"path": "verlet.mp4", "encoding": "h264", "compression_level": 3, "include_ui": false},
+  "size": [1920, 1080],
+  "clock": {"mode": "fixed", "fps": 60},
+  "video": {"path": "verlet.mp4", "codec": "h264", "compression": 3, "include_ui": false},
   "exit": {"frame": 1800},
   "application": {"settle_frames": 1800}
 }
 ```
 
-Video requires `offscreen` presentation, a fixed clock, and **even** framebuffer dimensions — an odd width or height
-fails at startup rather than producing a broken file. The clock step is the output frame rate, and `exit` decides how
-long the recording runs. Encoding is `av1`, `h264`, or `mpeg4`, on `cpu` or `gpu`; see klvk's readme for the full set
-of options.
+Video defaults to offscreen presentation. Use even, constant dimensions and a fixed clock. The frame rate
+and `exit.frame` determine the duration. Choose a codec with `--codec` (`av1`, `h264` or `mpeg4`) and an encoder
+with `--device` (`cpu` or `gpu`). MPEG-4 uses the CPU. See `--klvk help run` for the available options.
 
 `application.settle_frames` is how long the first pass simulates before reading positions back, so it is the frame the
 picture appears on. It defaults to 3600 and is a separate decision from `exit.frame`, which is where the recording
@@ -103,19 +129,27 @@ in force is the one written back by **Save Preset**.
 
 A worked example ships in `content/`, with its recording configuration beside it. `fill_2244x6864.json` is a tall
 2244x6864 world lined with three flat emitters, one along each surface bounding the top 30%. They fill it to saturation
-1.0 in 28 seconds, the picture is composed at 33 seconds, and the recording runs on to 38 seconds so the finished image
+1.0 in 28 seconds, the picture is composed at 33 seconds, and the recording runs on to 45 seconds so the finished image
 holds on screen.
 
 ```bash
 yae run verlet_video -- \
-    --klvk-diagnostics src/verlet_video/content/fill_2244x6864_video.json \
-    --preset src/verlet_video/content/fill_2244x6864.json \
-    --image src/verlet_video/content/target_image.png
+    --preset content/fill_2244x6864.json --image content/target_image.png \
+    --klvk run content/fill_2244x6864_video.json
 ```
 
-A preset's `WindowSize` sizes the window an interactive session opens; a render takes its resolution from the
-configuration's `framebuffer_size` instead. The two agree in the example, but they no longer have to: everything the
-preset places is relative, so the same file renders at any resolution and describes the same picture.
+To reuse the same settled positions for several pictures, run the first pass once and supply its output on subsequent
+runs. Keep the same dimensions and emitter preset.
+
+```bash
+yae run verlet_video -- --preset content/fill_2244x6864.json --save-positions settled.txt \
+    --klvk run content/fill_2244x6864_positions.json
+yae run verlet_video -- --preset content/fill_2244x6864.json --positions settled.txt --image ~/pictures/van.jpg \
+    --klvk run content/fill_2244x6864_video.json --video van.mp4
+```
+
+A preset's `WindowSize` sizes the window an interactive session opens. An offscreen render takes its resolution
+from the configuration's `size` or the `--size` override. The same relative emitter coordinates work at any resolution.
 
 # Emitters
 

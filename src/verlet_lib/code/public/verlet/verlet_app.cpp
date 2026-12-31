@@ -39,6 +39,7 @@ void VerletApp::DeleteAllObjects()
 void VerletApp::Initialize()
 {
     Super::Initialize();
+    ImGui::GetStyle().FontScaleMain = 2.f;
     app_gui_ = std::make_unique<AppGUI>(*this);
     spawn_color_strategy_ = std::make_unique<SpawnColorStrategyRainbow>(*this);
     InitializeRendering();
@@ -234,20 +235,16 @@ void VerletApp::SaveAppState(const std::filesystem::path& path) const
 
 void VerletApp::LoadAppState(const std::filesystem::path& path)
 {
-    klvk::ErrorHandling::InvokeAndCatchAll(
-        [&]
-        {
-            std::string content = klvk::Filesystem::ReadTextFile(path);
+    std::string content = klvk::Filesystem::ReadTextFile(path);
 
-            const auto json = nlohmann::json::parse(content);
+    const auto json = nlohmann::json::parse(content);
 
-            ParsedAppState state = JSONHelpers::AppStateFromJSON(json);
+    ParsedAppState state = JSONHelpers::AppStateFromJSON(json);
 
-            GetWindow().SetSize(state.window_size.x(), state.window_size.y());
-            max_objects_saturation_ = state.max_objects_saturation;
-            if (state.max_objects_count) max_objects_count_ = *state.max_objects_count;
-            emitters_ = std::move(state.emitters);
-        });
+    GetWindow().SetSize(state.window_size.x(), state.window_size.y());
+    max_objects_saturation_ = state.max_objects_saturation;
+    if (state.max_objects_count) max_objects_count_ = *state.max_objects_count;
+    emitters_ = std::move(state.emitters);
 }
 
 void VerletApp::SavePositions(const std::filesystem::path& path) const

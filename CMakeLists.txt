@@ -94,6 +94,9 @@ add_custom_target(yae_reconcile_staging ALL
 set(YAE_ass_SOURCES ${YAE_CLONED_REPOSITORIES_DIR}/Sunday111/ass/main/modules/ass)
 add_subdirectory(${YAE_ass_SOURCES} yae_modules/Sunday111/ass/main/modules/ass SYSTEM)
 
+set(YAE_clip_SOURCES ${YAE_CLONED_REPOSITORIES_DIR}/Sunday111/clip/main/modules/clip)
+add_subdirectory(${YAE_clip_SOURCES} yae_modules/Sunday111/clip/main/modules/clip SYSTEM)
+
 set(YAE_edt_SOURCES ${YAE_CLONED_REPOSITORIES_DIR}/Sunday111/edt/main/modules/edt)
 add_subdirectory(${YAE_edt_SOURCES} yae_modules/Sunday111/edt/main/modules/edt SYSTEM)
 
@@ -354,11 +357,17 @@ add_subdirectory(${YAE_refl_tests_SOURCES} yae_modules/Sunday111/refl/main/modul
 set(YAE_edt_tests_SOURCES ${YAE_CLONED_REPOSITORIES_DIR}/Sunday111/edt/main/modules/edt_tests)
 add_subdirectory(${YAE_edt_tests_SOURCES} yae_modules/Sunday111/edt/main/modules/edt_tests SYSTEM)
 
+set(YAE_clip_tests_SOURCES ${YAE_CLONED_REPOSITORIES_DIR}/Sunday111/clip/main/modules/clip_tests)
+add_subdirectory(${YAE_clip_tests_SOURCES} yae_modules/Sunday111/clip/main/modules/clip_tests SYSTEM)
+
 set(YAE_AssTests_SOURCES ${YAE_CLONED_REPOSITORIES_DIR}/Sunday111/ass/main/modules/AssTests)
 add_subdirectory(${YAE_AssTests_SOURCES} yae_modules/Sunday111/ass/main/modules/AssTests SYSTEM)
 
 if(TARGET yae_reconcile_staging AND TARGET ass)
     add_dependencies(ass yae_reconcile_staging)
+endif()
+if(TARGET yae_reconcile_staging AND TARGET clip)
+    add_dependencies(clip yae_reconcile_staging)
 endif()
 if(TARGET yae_reconcile_staging AND TARGET edt)
     add_dependencies(edt yae_reconcile_staging)
@@ -506,6 +515,9 @@ if(TARGET yae_reconcile_staging AND TARGET refl_tests)
 endif()
 if(TARGET yae_reconcile_staging AND TARGET edt_tests)
     add_dependencies(edt_tests yae_reconcile_staging)
+endif()
+if(TARGET yae_reconcile_staging AND TARGET clip_tests)
+    add_dependencies(clip_tests yae_reconcile_staging)
 endif()
 if(TARGET yae_reconcile_staging AND TARGET AssTests)
     add_dependencies(AssTests yae_reconcile_staging)

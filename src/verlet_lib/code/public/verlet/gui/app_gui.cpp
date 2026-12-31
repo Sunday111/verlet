@@ -10,6 +10,7 @@
 #include <thread>
 #include <vector>
 
+#include "klvk/error_handling.hpp"
 #include "klvk/platform/file_dialog.hpp"
 #include "klvk/ui/imgui_helpers.hpp"
 #include "klvk/vulkan/texture.hpp"
@@ -284,7 +285,8 @@ void AppGUI::Simulation()
     if (ImGui::Button("Load preset", {-FLT_MIN, 0.f}))
     {
         const auto suggested = app_->GetExecutableDir() / kDefaultPresetFileName;
-        if (auto path = app_->OpenFileDialog("Load preset", preset_filters, suggested)) app_->LoadAppState(*path);
+        if (auto path = app_->OpenFileDialog("Load preset", preset_filters, suggested))
+            klvk::ErrorHandling::InvokeAndCatchAll([&] { app_->LoadAppState(*path); });
     }
     if (ImGui::Button("Save positions", {-FLT_MIN, 0.f}))
     {
