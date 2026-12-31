@@ -1,12 +1,10 @@
 #include "diagnostic_renderer.hpp"
 
-#include <array>
 #include <cmath>
 #include <vector>
 
 #include "edt/math/math.hpp"
 #include "klvk/rendering/instanced_sprite_renderer_2d.hpp"
-#include "klvk/vulkan/texture.hpp"
 #include "verlet/emitters/emitter.hpp"
 #include "verlet/object.hpp"
 #include "verlet/verlet_app.hpp"
@@ -60,19 +58,13 @@ constexpr float kLinkThickness = 0.15f;
 DiagnosticRenderer::DiagnosticRenderer() = default;
 DiagnosticRenderer::~DiagnosticRenderer() = default;
 
-void DiagnosticRenderer::Initialize(klvk::Application& app)
+void DiagnosticRenderer::Initialize(klvk::rhi::Graphics& gpu)
 {
     constexpr size_t kRingTextureSize = 256;
     constexpr float kRingWallShare = 0.1f;
     const auto ring = RingMask(kRingTextureSize, kRingWallShare);
-    ring_texture_ =
-        klvk::Texture::CreateR8(app.GetDeviceContext(), edt::Vec2<uint32_t>{} + kRingTextureSize, std::span{ring});
-
-    constexpr std::array<uint8_t, 1> solid{255};
-    line_texture_ = klvk::Texture::CreateR8(app.GetDeviceContext(), edt::Vec2<uint32_t>{} + 1, std::span{solid});
-
-    rings_ = std::make_unique<klvk::InstancedSpriteRenderer2d>(app, *ring_texture_);
-    lines_ = std::make_unique<klvk::InstancedSpriteRenderer2d>(app, *line_texture_);
+    rings_ = std::make_unique<klvk::InstancedSpriteRenderer2d>(gpu, edt::Vec2<uint32_t>{} + kRingTextureSize, ring);
+    lines_ = std::make_unique<klvk::InstancedSpriteRenderer2d>(gpu);
 }
 
 void DiagnosticRenderer::DrawEmitterRing(const Vec2f& center, float radius)

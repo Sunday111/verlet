@@ -11,8 +11,6 @@
 #include "klvk/error_handling.hpp"
 #include "klvk/filesystem/filesystem.hpp"
 #include "klvk/reflection/matrix_reflect.hpp"  // IWYU pragma: keep
-#include "klvk/texture/procedural_texture_generator.hpp"
-#include "klvk/vulkan/texture.hpp"
 #include "tools/move_objects_tool.hpp"
 #include "tools/spawn_objects_tool.hpp"
 #include "verlet/json/json_helpers.hpp"
@@ -61,15 +59,8 @@ void VerletApp::InitializeRendering()
     UpdateWorldRange(std::numeric_limits<float>::max());
     GetWindow().SetTitle("Verlet");
 
-    {
-        // Generate circle mask texture
-        constexpr auto size = Vec2<size_t>{} + 128;
-        const auto pixels = klvk::ProceduralTextureGenerator::CircleMask(size, 2);
-        texture_ = klvk::Texture::CreateR8(GetDeviceContext(), size.Cast<uint32_t>(), std::span{pixels});
-    }
-
-    instance_painter_.Initialize(*this, *texture_);
-    diagnostic_renderer_.Initialize(*this);
+    instance_painter_.Initialize(gpu_);
+    diagnostic_renderer_.Initialize(gpu_);
 }
 
 void VerletApp::UpdateWorldRange(float max_extent_change)

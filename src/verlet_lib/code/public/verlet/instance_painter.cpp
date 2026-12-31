@@ -1,6 +1,7 @@
 #include "instance_painter.hpp"
 
 #include "klvk/rendering/instanced_sprite_renderer_2d.hpp"
+#include "klvk/texture/procedural_texture_generator.hpp"
 
 namespace verlet
 {
@@ -8,9 +9,18 @@ namespace verlet
 InstancedPainter::InstancedPainter() = default;
 InstancedPainter::~InstancedPainter() = default;
 
-void InstancedPainter::Initialize(klvk::Application& app, const klvk::Texture& texture)
+void InstancedPainter::Initialize(klvk::rhi::Graphics& gpu)
 {
-    renderer_ = std::make_unique<klvk::InstancedSpriteRenderer2d>(app, texture);
+    constexpr auto size = Vec2<size_t>{} + 128;
+    renderer_ = std::make_unique<klvk::InstancedSpriteRenderer2d>(
+        gpu,
+        size.Cast<uint32_t>(),
+        klvk::ProceduralTextureGenerator::CircleMask(size, 2));
+}
+
+const klvk::rhi::Texture& InstancedPainter::GetParticleTexture() const
+{
+    return renderer_->GetMask();
 }
 
 void InstancedPainter::Clear()

@@ -31,11 +31,17 @@ yae run verlet -- --help
 yae run verlet_video -- --help
 yae run verlet -- --klvk help
 yae run verlet -- --klvk help run
+yae run verlet -- --klvk graphics --json
+yae run verlet -- --klvk run --api opengl
+yae run verlet -- --klvk run --api vulkan --presentation offscreen --size 800x600 --frames 3 --capture preview.png
 yae run verlet -- --klvk record session.json --fps 60
 yae run verlet -- --klvk replay session.json
 yae run verlet -- --klvk replay session.json --video session.mp4
 yae run verlet -- --klvk run --size 1920x1080 --fps 60 --frames 600 --video output.mp4
 ```
+
+Automatic selection prefers hardware Vulkan, hardware OpenGL, software Vulkan and software OpenGL in that order.
+Use `--api vulkan` or `--api opengl` to require a particular backend. OpenGL requires a 4.5 Core context.
 
 Omit the filename after `record` to save `record_<hex>.json` beside the executable. A bare `--video` saves
 `replay_<hex>.mp4` beside the recording for `replay` or beside the executable for `run`. Both commands print
