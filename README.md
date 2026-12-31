@@ -25,7 +25,7 @@ an ignored `local-config.json` next to `yae_project.json`.
 
 Use `yae run verlet` for the interactive simulation. YAE forwards arguments after `--`. Put application options
 before `--klvk` and choose a verb. All relative file paths on the command line resolve from the executable
-directory (normally `build/bin`), including application inputs, run configurations and outputs.
+directory (normally `../build/bin`), including application inputs, run configurations and outputs.
 
 ```bash
 yae run verlet -- --help
@@ -75,7 +75,7 @@ is reproducible frame for frame.
 | `--positions` | simulate instead | Read settled positions from a dump written by the **Save positions** button rather than simulating them. |
 | `--save-positions` | disabled | Simulate, write a positions dump and exit before rendering. Incompatible with `--positions`, recording, replay and frame outputs. |
 
-For a custom settling interval, save the following version 2 run configuration as `build/bin/video.json`.
+For a custom settling interval, save the following version 2 run configuration as `../build/bin/video.json`.
 Explicit options after the configuration path override its settings.
 
 ```bash
