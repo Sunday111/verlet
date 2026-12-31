@@ -162,7 +162,7 @@ private:
 {
     std::vector<u8> encoded;
     klvk::Filesystem::ReadFile(path, encoded);
-    auto decoded = klvk::DecodeImage(encoded);
+    auto decoded = klvk::DecodeImage(encoded, klvk::PixelFormat::RGBA8);
     klvk::ErrorHandling::Ensure(decoded.has_value(), "Failed to decode image at {}", path);
     return std::move(*decoded);
 }
