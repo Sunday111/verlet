@@ -94,6 +94,9 @@ add_custom_target(yae_reconcile_staging ALL
 set(YAE_ass_SOURCES ${YAE_CLONED_REPOSITORIES_DIR}/Sunday111/ass/main/modules/ass)
 add_subdirectory(${YAE_ass_SOURCES} yae_modules/Sunday111/ass/main/modules/ass SYSTEM)
 
+set(YAE_clip_SOURCES ${YAE_CLONED_REPOSITORIES_DIR}/Sunday111/clip/main/modules/clip)
+add_subdirectory(${YAE_clip_SOURCES} yae_modules/Sunday111/clip/main/modules/clip SYSTEM)
+
 set(YAE_edt_SOURCES ${YAE_CLONED_REPOSITORIES_DIR}/Sunday111/edt/main/modules/edt)
 add_subdirectory(${YAE_edt_SOURCES} yae_modules/Sunday111/edt/main/modules/edt SYSTEM)
 
@@ -192,9 +195,6 @@ add_subdirectory(${YAE_freetype_SOURCES} yae_modules/freetype/freetype/VER-2-14-
 
 set(YAE_imgui_vulkan_SOURCES ${YAE_CLONED_REPOSITORIES_DIR}/Sunday111/klvk/main/imgui_vulkan)
 add_subdirectory(${YAE_imgui_vulkan_SOURCES} yae_modules/Sunday111/klvk/main/imgui_vulkan SYSTEM)
-
-set(YAE_clip_SOURCES ${YAE_CLONED_REPOSITORIES_DIR}/Sunday111/clip/main/modules/clip)
-add_subdirectory(${YAE_clip_SOURCES} yae_modules/Sunday111/clip/main/modules/clip SYSTEM)
 
 # https://github.com/gabime/spdlog v1.17.0
 set(YAE_spdlog_SOURCES ${YAE_CLONED_REPOSITORIES_DIR}/gabime/spdlog/v1.17.0)
@@ -366,6 +366,9 @@ add_subdirectory(${YAE_AssTests_SOURCES} yae_modules/Sunday111/ass/main/modules/
 if(TARGET yae_reconcile_staging AND TARGET ass)
     add_dependencies(ass yae_reconcile_staging)
 endif()
+if(TARGET yae_reconcile_staging AND TARGET clip)
+    add_dependencies(clip yae_reconcile_staging)
+endif()
 if(TARGET yae_reconcile_staging AND TARGET edt)
     add_dependencies(edt yae_reconcile_staging)
 endif()
@@ -374,9 +377,6 @@ if(TARGET yae_reconcile_staging AND TARGET refl)
 endif()
 if(TARGET yae_reconcile_staging AND TARGET imgui_vulkan)
     add_dependencies(imgui_vulkan yae_reconcile_staging)
-endif()
-if(TARGET yae_reconcile_staging AND TARGET clip)
-    add_dependencies(clip yae_reconcile_staging)
 endif()
 if(TARGET yae_reconcile_staging AND TARGET stb)
     add_dependencies(stb yae_reconcile_staging)

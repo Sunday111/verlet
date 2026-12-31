@@ -29,6 +29,14 @@ namespace verlet
 namespace
 {
 
+void ConfigureOptions(clip::Command& app)
+{
+    app.Option("--preset", "FILE", "Load a simulation preset.")
+        .Option("--image", "FILE", "Sample colours from a PNG or JPEG.")
+        .Option("--positions", "FILE", "Reuse settled positions instead of simulating the first pass.")
+        .Option("--save-positions", "FILE", "Save settled positions and exit before rendering.");
+}
+
 struct Inputs
 {
     std::filesystem::path preset;
@@ -40,30 +48,15 @@ struct Inputs
     explicit Inputs(const klvk::RunArguments& run)
     {
         const auto executable_dir = klvk::os::GetExecutableDir();
-        const auto& arguments = run.application_arguments;
-        for (size_t i = 0; i < arguments.size(); i += 2)
+        const auto read_path = [&](std::string_view option) -> std::filesystem::path
         {
-            const auto option = arguments[i];
-            const auto read_path = [&](std::filesystem::path& path)
-            {
-                klvk::ErrorHandling::Ensure(path.empty(), "Duplicate option {}", option);
-                klvk::ErrorHandling::Ensure(
-                    i + 1 < arguments.size() && !arguments[i + 1].empty() && !arguments[i + 1].starts_with("--"),
-                    "{} requires a file path",
-                    option);
-                path = (executable_dir / arguments[i + 1]).lexically_normal();
-            };
-            if (option == "--preset")
-                read_path(preset);
-            else if (option == "--image")
-                read_path(image);
-            else if (option == "--positions")
-                read_path(positions);
-            else if (option == "--save-positions")
-                read_path(output_positions);
-            else
-                klvk::ErrorHandling::ThrowWithMessage("Unknown verlet_video option '{}'", option);
-        }
+            if (auto path = run.application_arguments.Get(option)) return (executable_dir / *path).lexically_normal();
+            return {};
+        };
+        preset = read_path("--preset");
+        image = read_path("--image");
+        positions = read_path("--positions");
+        output_positions = read_path("--save-positions");
         klvk::ErrorHandling::Ensure(
             positions.empty() || output_positions.empty(),
             "--positions and --save-positions cannot be used together");
@@ -304,13 +297,7 @@ private:
 
 void Main(int argc, char** argv)
 {
-    auto run = klvk::ParseRunArguments(argc, argv);
-    if (!run.help.empty())
-    {
-        run.help +=
-            "\nverlet_video options before --klvk (paths relative to the executable):\n"
-            "  [--preset FILE] [--image FILE] [--positions FILE | --save-positions FILE]\n";
-    }
+    auto run = klvk::ParseRunArguments(argc, argv, verlet::ConfigureOptions);
     verlet::VerletVideoApp app{verlet::Inputs{run}};
     app.RunWithArguments(std::move(run));
 }

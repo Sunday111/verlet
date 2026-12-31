@@ -27,6 +27,8 @@ before `--klvk` and choose a verb. All relative file paths on the command line r
 directory (normally `build/bin`), including application inputs, run configurations and outputs.
 
 ```bash
+yae run verlet -- --help
+yae run verlet_video -- --help
 yae run verlet -- --klvk help
 yae run verlet -- --klvk help run
 yae run verlet -- --klvk record session.json --fps 60
