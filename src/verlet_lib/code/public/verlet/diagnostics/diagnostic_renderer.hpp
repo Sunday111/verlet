@@ -6,8 +6,10 @@
 
 namespace klvk
 {
-class Application;
-class Texture;
+namespace rhi
+{
+class Graphics;
+}
 class InstancedSpriteRenderer2d;
 }  // namespace klvk
 
@@ -33,7 +35,7 @@ public:
     DiagnosticRenderer(DiagnosticRenderer&&) = delete;
     ~DiagnosticRenderer();
 
-    void Initialize(klvk::Application& app);
+    void Initialize(klvk::rhi::Graphics& gpu);
 
     void DrawEmitterRing(const Vec2f& center, float radius);
     void DrawEmitterLine(const Vec2f& from, const Vec2f& to);
@@ -48,8 +50,6 @@ private:
     void DrawRing(const Vec2f& center, float radius, const Vec4<uint8_t>& color);
     void DrawLine(const Vec2f& from, const Vec2f& to, float thickness, const Vec4<uint8_t>& color);
 
-    std::unique_ptr<klvk::Texture> ring_texture_;
-    std::unique_ptr<klvk::Texture> line_texture_;
     std::unique_ptr<klvk::InstancedSpriteRenderer2d> rings_;
     std::unique_ptr<klvk::InstancedSpriteRenderer2d> lines_;
 };

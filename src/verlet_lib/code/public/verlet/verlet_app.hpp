@@ -9,13 +9,9 @@
 #include "emitters/emitter.hpp"
 #include "instance_painter.hpp"
 #include "klvk/application.hpp"
+#include "klvk/rhi/graphics.hpp"
 #include "klvk/window.hpp"
 #include "physics/verlet_solver.hpp"
-
-namespace klvk
-{
-class Texture;
-}  // namespace klvk
 
 namespace verlet
 {
@@ -94,7 +90,6 @@ public:
     [[nodiscard]] const edt::FloatRange2Df& GetWorldRange() const { return world_range_; }
     [[nodiscard]] const edt::Vec3f& GetBackgroundColor() const { return background_color_; }
     [[nodiscard]] const Mat3f& GetWorldToViewTransform() const { return world_to_view_; }
-    [[nodiscard]] const klvk::Texture& GetParticleTexture() const { return *texture_; }
     void SetBackgroundColor(const Vec3f& background_color);
     void AddEmitter(std::unique_ptr<Emitter> emitter);
 
@@ -139,15 +134,13 @@ public:
 private:
     void ProcessEmitterActions();
 
-    std::unique_ptr<AppGUI> app_gui_;
-
+    klvk::rhi::Graphics gpu_{*this};
     edt::FloatRange2D<float> world_range_{};
-
-    std::unique_ptr<klvk::Texture> texture_;
 
     Camera camera_{};
     InstancedPainter instance_painter_{};
     DiagnosticRenderer diagnostic_renderer_{};
+    std::unique_ptr<AppGUI> app_gui_;
     std::vector<std::unique_ptr<Emitter>> emitters_{};
     PerfStats perf_stats_{};
     Vec3f background_color_{};

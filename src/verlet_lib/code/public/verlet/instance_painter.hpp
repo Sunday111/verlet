@@ -6,8 +6,11 @@
 
 namespace klvk
 {
-class Application;
+namespace rhi
+{
 class Texture;
+class Graphics;
+}  // namespace rhi
 class InstancedSpriteRenderer2d;
 }  // namespace klvk
 
@@ -26,7 +29,8 @@ public:
     InstancedPainter(const InstancedPainter&) = delete;
     ~InstancedPainter();
 
-    void Initialize(klvk::Application& app, const klvk::Texture& texture);
+    void Initialize(klvk::rhi::Graphics& gpu);
+    [[nodiscard]] const klvk::rhi::Texture& GetParticleTexture() const;
 
     void Clear();
     void DrawObject(const Vec2f& translation, const Vec4<uint8_t>& color, const Vec2f scale);

@@ -8,7 +8,6 @@
 #include "kiki/ui.hpp"
 #include "klvk/error_handling.hpp"
 #include "klvk/platform/file_dialog.hpp"
-#include "klvk/vulkan/texture.hpp"
 #include "verlet/coloring/spawn_color/spawn_color_strategy.hpp"
 #include "verlet/coloring/tick_color/tick_color_strategy.hpp"
 #include "verlet/coloring/tick_color/tick_color_strategy_velocity.hpp"
@@ -53,11 +52,9 @@ void AppGUI::Render()
     if (inspector_open_) InspectorWindow();
     if (particle_texture_open_)
     {
-        const klvk::Texture& texture = app_->GetParticleTexture();
         particle_texture_viewer_.Draw(
             *app_,
-            texture.GetView(),
-            texture.GetSize(),
+            app_->GetPainter().GetParticleTexture(),
             "Circle mask",
             &particle_texture_open_,
             klvk::TextureChannels::Red);
