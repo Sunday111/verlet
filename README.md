@@ -12,12 +12,13 @@ It is also possible to generate video that results into some predefined image (v
 
 ```bash
 git clone https://github.com/Sunday111/yae
-git clone https://github.com/Sunday111/verlet
-cd verlet
-../yae/yae build
+export PATH="$PWD/yae:$PATH"
+yae clone https://github.com/Sunday111/verlet --workspace_dir ./work --locked
+cd work/verlet
+yae build --frozen
 ```
 
-If `yae` is installed on `PATH`, run `yae build` from the project root instead. Machine-specific CMake overrides go in
+Machine-specific CMake overrides go in
 an ignored `local-config.json` next to `yae_project.json`.
 
 # Running
