@@ -335,7 +335,7 @@ TEST(EmitterTest, LaunchDisplacementMatchesConfiguredSpeed)
             void CollectSpawnPoints(const verlet::VerletApp&, std::vector<verlet::EmitterSpawnPoint>& points)
                 const override
             {
-                points = {{{0.f, 0.f}, {0.6f, 0.8f}}};
+                points = {{.position = {0.f, 0.f}, .direction = {0.6f, 0.8f}}};
             }
         };
         for (float speed : {-240.f, -10.f, 0.f, 10.f, 240.f})

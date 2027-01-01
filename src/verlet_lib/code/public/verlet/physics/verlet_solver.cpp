@@ -223,7 +223,9 @@ void VerletSolver::DeleteObjectsInRadius(Vec2f centre, float radius)
     {
         const auto id = ObjectId::FromValue(index);
         if (objects.Contains(id) && (objects.Get(id).position - centre).SquaredLength() < radius_squared)
+        {
             DeleteObject(id);
+        }
     }
 }
 
@@ -294,7 +296,7 @@ void VerletSolver::ApplyLinks()
 
             Vec2f axis = a.position - b.position;
             const float distance = std::sqrt(axis.SquaredLength());
-            const float zero_distance = static_cast<float>(distance == 0.f);
+            const auto zero_distance = static_cast<float>(distance == 0.f);
             axis = (axis + Vec2f{zero_distance, 0.f}) / (distance + zero_distance);
             const float min_distance = a.GetRadius() + b.GetRadius();
             const float delta = std::max(min_distance, link.target_distance) - distance;
@@ -327,7 +329,9 @@ void VerletSolver::SetSimArea(const edt::FloatRange2Df& sim_area)
     {
         sim_area_ = sim_area;
         const auto extent = sim_area_.Extent();
-        grid_extent_ = Vec2f{std::max(float(cell_size.x()), extent.x()), std::max(float(cell_size.y()), extent.y())};
+        grid_extent_ = Vec2f{
+            std::max(static_cast<float>(cell_size.x()), extent.x()),
+            std::max(static_cast<float>(cell_size.y()), extent.y())};
         sim_area_changed_ = true;
     }
 }

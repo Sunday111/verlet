@@ -30,9 +30,10 @@ void BurstEmitter::CollectSpawnPoints(const VerletApp& app, std::vector<EmitterS
     for (size_t index = 0; index < count; ++index)
     {
         out.push_back(
-            {bounds.Min() +
+            {.position =
+                 bounds.Min() +
                  step * Vec2f{static_cast<float>(index % columns) + 0.5f, static_cast<float>(index / columns) + 0.5f},
-             {0.f, 0.f}});
+             .direction = {0.f, 0.f}});
     }
 }
 
