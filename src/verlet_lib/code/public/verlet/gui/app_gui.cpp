@@ -228,7 +228,9 @@ void AppGUI::Simulation()
     {
         const auto suggested = app_->GetExecutableDir() / kDefaultPresetFileName;
         if (auto path = app_->OpenFileDialog("Load preset", preset_filters, suggested))
+        {
             klvk::ErrorHandling::InvokeAndCatchAll([&] { app_->LoadAppState(*path); });
+        }
     }
     if (ui.Button("Save positions"))
     {
@@ -439,7 +441,9 @@ void AppGUI::DestructiveActionPopups()
         {
             auto emitters = app_->GetEmitters();
             if (selected_emitter_ < emitters.size())
+            {
                 emitters[static_cast<std::ptrdiff_t>(selected_emitter_)].pending_kill = true;
+            }
             if (emitters.size() > 1) selected_emitter_ = std::min(selected_emitter_, emitters.size() - 2);
             ui.CloseModal();
         }

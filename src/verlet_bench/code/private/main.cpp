@@ -10,14 +10,14 @@ void BurstSimulation(benchmark::State& state)
 {
     verlet::VerletApp app;
     app.solver.SetThreadsCount(static_cast<size_t>(state.range(0)));
-    app.solver.SetSimArea({.x = {-200.f, 200.f}, .y = {-150.f, 150.f}});
+    app.solver.SetSimArea({.x = {.begin = -200.f, .end = 200.f}, .y = {.begin = -150.f, .end = 150.f}});
     app.max_objects_count_ = 100000;
     app.spawn_color_strategy_ = std::make_unique<verlet::SpawnColorStrategyRainbow>(app);
     verlet::BurstEmitter emitter;
     emitter.enabled = true;
     emitter.Tick(app);
 
-    for (auto iteration : state)
+    for ([[maybe_unused]] auto iteration : state)
     {
         benchmark::DoNotOptimize(app.solver.Update());
     }
