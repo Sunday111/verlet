@@ -380,6 +380,9 @@ add_subdirectory(${YAE_klvk_minimal_cube_example_SOURCES} yae_modules/Sunday111/
 set(YAE_klvk_minimal_quad_example_SOURCES ${YAE_REPO_Sunday111/klvk/main}/examples/minimal_quad)
 add_subdirectory(${YAE_klvk_minimal_quad_example_SOURCES} yae_modules/Sunday111/klvk/main/examples/minimal_quad SYSTEM)
 
+set(YAE_klvk_multi_window_example_SOURCES ${YAE_REPO_Sunday111/klvk/main}/examples/multi_window)
+add_subdirectory(${YAE_klvk_multi_window_example_SOURCES} yae_modules/Sunday111/klvk/main/examples/multi_window SYSTEM)
+
 set(YAE_klvk_painter2d_example_SOURCES ${YAE_REPO_Sunday111/klvk/main}/examples/painter2d)
 add_subdirectory(${YAE_klvk_painter2d_example_SOURCES} yae_modules/Sunday111/klvk/main/examples/painter2d SYSTEM)
 
@@ -562,6 +565,9 @@ if(TARGET yae_reconcile_staging AND TARGET klvk_minimal_cube_example)
 endif()
 if(TARGET yae_reconcile_staging AND TARGET klvk_minimal_quad_example)
     add_dependencies(klvk_minimal_quad_example yae_reconcile_staging)
+endif()
+if(TARGET yae_reconcile_staging AND TARGET klvk_multi_window_example)
+    add_dependencies(klvk_multi_window_example yae_reconcile_staging)
 endif()
 if(TARGET yae_reconcile_staging AND TARGET klvk_painter2d_example)
     add_dependencies(klvk_painter2d_example yae_reconcile_staging)
